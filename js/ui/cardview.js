@@ -214,6 +214,7 @@
     if (inst && inst.exhausted) cls.push('exhausted');
     if (inst && inst.oboro) cls.push('oboro');      // 朧: battle-only card (hazy look)
     if (inst && inst.residual) cls.push('residual'); // 鏡の主「残り香」: 縁がくすんで表示 (SPEC) — QA: was never shown in battle
+    if (opts.artOnly) cls.push('art-only');           // 詳細表示：効果の欄を出さず、イラストを大きく見せる（効果は下に全文）
 
     const el = h(opts.onClick ? 'button' : 'div', {
       class: cls.join(' '),
@@ -261,7 +262,7 @@
     // text panel (sizes m / l): keywords, rules text, flavor
     const kws = h('div', { class: 'card-kws' }, keywordChips(def, inst));
     const kwCount = kws.childElementCount;
-    const hasPanel = size !== 's' && (!!def.text || kwCount > 0);
+    const hasPanel = size !== 's' && !opts.artOnly && (!!def.text || kwCount > 0);
     let panel = null;
     if (hasPanel) {
       // flavor text is not printed on the card (案C); the detail modal shows it under the card
@@ -314,11 +315,23 @@
         if (t.chip) return (def.tags || []).indexOf(t.chip) >= 0;
         return (def.text || '').indexOf(t.word) >= 0 || (t.word === '朧' && isInst(x) && x.oboro);
       }).map(function (t) { return { name: t.word, rule: t.rule }; }));
-    const body = h('div', { class: 'card-detail lin-' + lineage },
-      renderCard(def, { size: 'l' }),
-      facts,
-      def.text ? null : h('div', { class: 'detail-text' }, '（効果なし）'),
+    // カードはイラストだけ（効果の欄なし）。効果はカードの下に全文を載せる。
+    // カード面の数値（「5/7。」）と、上のチップと同じキーワードだけの区切り（「速攻・貫通。」）は重ねて書かない
+    const kwNames = KEYWORDS.map(function (k) { return k.name; });
+    const effectText = (def.text || '').split('。').filter(function (seg) {
+      const s = seg.trim();
+      if (/^(\d+|X)\/(\d+|X)$/.test(s)) return false;
+      if (s && s.split('・').every(function (w) { return kwNames.indexOf(w) >= 0; })) return false;
+      return true;
+    }).join('。');
+    const kwChips = h('div', { class: 'card-kws detail-kws' }, keywordChips(def, isInst(x) ? x : null));
+    const body = h('div', { class: 'card-detail art-detail lin-' + lineage },
+      renderCard(x, { size: 'l', artOnly: true }),
+      h('section', { class: 'detail-effect' },
+        kwChips.childElementCount ? kwChips : null,
+        h('div', { class: 'detail-text' }, effectText ? textNodes(effectText) : def.text ? '（効果は上のキーワードだけ）' : '（効果なし）')),
       glossary.length ? h('dl', { class: 'detail-kwrules' }, glossary.map(function (k) { return [h('dt', null, k.name), h('dd', null, k.rule)]; })) : null,
+      facts,
       def.flavor ? h('div', { class: 'detail-flavor' }, def.flavor) : null,
     );
     return ui.modal({ title: def.name, body, wide: true, buttons: [{ label: '閉じる', value: true }] });

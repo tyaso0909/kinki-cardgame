@@ -542,3 +542,28 @@ html:not([data-theme="light"]) .card-detail .detail-kwrules dt { color: color-mi
 .kw.kw-oboro { border-style: dashed; }
 .kw.kw-dragon { border-color: color-mix(in srgb, #d9a441 75%, transparent); color: #e8c27a; }
 html[data-theme="light"] .kw.kw-dragon { color: #8a5a00; }
+
+/* ---------- 詳細表示（2026-12 試作）: カードはイラストだけ、効果は下に全文 ---------- */
+.card.art-only .card-art .art-main { top: 50%; width: 8.5em; height: 8.5em; transform: translate(-50%, -46%); }
+.card.art-only .card-art .art-mark { opacity: .16; }
+.card-detail.art-detail { grid-template-columns: 1fr; justify-items: center; text-align: left; }
+.card-detail.art-detail .card { grid-row: auto; }
+.card-detail.art-detail .card.size-l { --cw: min(230px, 60vw); }
+.card-detail.art-detail .detail-effect {
+  width: 100%;
+  display: grid;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--lc, var(--generic)) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--lc, var(--generic)) 45%, transparent);
+}
+.card-detail.art-detail .detail-kws .kw { font-size: var(--fs-xs); }
+.card-detail.art-detail .detail-text { font-size: var(--fs-m); line-height: 1.8; white-space: pre-wrap; }
+.card-detail.art-detail .detail-kwrules,
+.card-detail.art-detail > dl { justify-self: stretch; width: 100%; }
+@media (min-width: 640px) {
+  .card-detail.art-detail { grid-template-columns: 1fr; justify-items: center; }
+  .card-detail.art-detail .card { grid-row: auto; }
+  .card-detail.art-detail .card.size-l { --cw: 240px; }
+}
