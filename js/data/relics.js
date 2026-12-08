@@ -287,9 +287,13 @@
   // ボスの遺物（敵専用）
   // =====================================================================
   reg({ id: 'relic_artisan_workbench', name: '職人の作業台', rarity: 'boss', category: 'enemy', enemyOnly: true, lineage: 'accel', refs: ['accel_13', 'boss1_01'],
-    text: '戦闘開始時、焚べ火の祭壇かぜんまい仕掛けの不死鳥のどちらか1枚を手札に加える',
-    effects: { onBattleStart: async function (ctx) {
-      await ctx.tutor(function (c) { return c.defId === 'accel_13' || c.defId === 'boss1_01'; }, ctx.owner, { prompt: '手札に加えるパーツを選ぶ' });
+    text: '自分の3ターン目の開始時、焚べ火の祭壇かぜんまい仕掛けの不死鳥のどちらか1枚を手札に加える',
+    // 2026-11-21: was 戦闘開始時 — the loop could be complete on the boss's 2nd turn
+    effects: { onTurnStart: async function (ctx, ev) {
+      const p = ctx.owner;
+      if (ev.who !== p.idx || p.turnsTaken !== 3 || p.flags.workbenchUsed) return;
+      p.flags.workbenchUsed = true;
+      await ctx.tutor(function (c) { return c.defId === 'accel_13' || c.defId === 'boss1_01'; }, p, { prompt: '手札に加えるパーツを選ぶ' });
     } } });
 
   // 欠けた歯車：除外のフックが無いため、相手の行動後・自分のターン開始時に除外ゾーンを調べて1回だけ山札に戻す。
@@ -356,8 +360,10 @@
     } } });
 
   reg({ id: 'relic_fogged_mirror', name: '曇った姿見', rarity: 'boss', category: 'enemy', enemyOnly: true, lineage: 'copy',
-    text: '戦闘開始時、プレイヤーの初期手札5枚を見て、そのうち1枚のコピーを自分の手札に加える',
-    effects: { onBattleStart: async function (ctx) {
+    // 2026-11-22: お互い、山札が初めて尽きたとき墓地を戻す（プレイヤーの山札切れ負けを減らす）。フィールドは張り替えられるので遺物に持たせる
+    text: '戦闘開始時、プレイヤーの初期手札5枚を見て、そのうち1枚のコピーを自分の手札に加える。お互い、山札が初めて尽きたとき、墓地を山札に戻して切り直す',
+    effects: { grants: [{ key: 'reshuffleOnEmpty', value: true, side: 'any' }],
+      onBattleStart: async function (ctx) {
       const o = ctx.game.players[1 - ctx.owner.idx];
       const hand = o.hand.slice();
       if (!hand.length) return;

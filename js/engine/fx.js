@@ -61,6 +61,24 @@
     return async function (ctx, ev) { const k = num(n, ctx, ev); const list = ctx.monstersOf(ctx.opp).slice(); for (let i = 0; i < list.length; i++) await ctx.damage(list[i], k); };
   };
   // Deal n damage to opponent AND all their monsters (雷帝).
+  // 2026-12 除去の調整: 「相手のモンスター1体か相手にNダメージ」。選ばなければ相手に。
+  // AI はとどめを刺せるときは相手を狙い、それ以外は一番危ない相手のモンスターを狙う。
+  Fx.dmgMonsterOrFace = function (n, label) {
+    return async function (ctx, ev) {
+      const v = num(n, ctx, ev);
+      if (!(v > 0)) { ctx.log('ダメージは0'); return 0; }
+      const g = ctx.game;
+      let t = ctx.opp;
+      const mons = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
+      const lethalForAI = ctx.me.isAI && v >= ctx.opp.life;
+      if (mons.length && !lethalForAI) {
+        const picked = await ctx.pick({ kind: 'monster', side: 'enemy', count: 1, optional: true,
+          prompt: v + 'ダメージを与える相手のモンスターを選ぶ（選ばなければ' + (label || '相手') + 'に与える）' });
+        if (picked[0]) t = picked[0];
+      }
+      return ctx.damage(t, v);
+    };
+  };
   Fx.dmgOppAndBoard = function (n) { return Fx.seq(Fx.dmgOpp(n), Fx.dmgAllEnemyMonsters(n)); };
   // Heal self n.
   Fx.heal = function (n) { return function (ctx, ev) { ctx.heal(ctx.me, num(n, ctx, ev)); }; };

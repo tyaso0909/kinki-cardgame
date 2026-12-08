@@ -34,7 +34,7 @@
     { id: 'demo_chain_07', name: '雷撃の連打', type: 'spell', lineage: 'chain', role: 'finisher', rarity: 'common', cost: 1, text: '連鎖数と同じダメージを与える' },
     { id: 'demo_chain_15', name: '嵐の大精霊', type: 'monster', lineage: 'chain', role: 'engine', rarity: 'rare', cost: 5, atk: 3, hp: 5, text: '常在：自分がカードを使うたび、マナ+1' },
     { id: 'demo_time_07', name: '時限爆弾', type: 'spell', lineage: 'time', role: 'finisher', rarity: 'common', cost: 1, timed: 2, text: '時限2：相手に10ダメージを与える' },
-    { id: 'demo_time_25', name: '止まった世界', type: 'crest', lineage: 'time', role: 'engine', rarity: 'taboo', cost: 8, text: '相手のターンが来なくなる。自分のターン開始時、自分のライフを5失う' },
+    { id: 'demo_time_25', name: '閉ざされた未来', type: 'crest', lineage: 'time', role: 'engine', rarity: 'taboo', cost: 8, text: '相手のターンが来なくなる。自分のターン開始時、自分のライフを5失う' },
     { id: 'demo_copy_02', name: '霧の双子', type: 'monster', lineage: 'copy', role: 'fuel', rarity: 'common', cost: 2, atk: 1, hp: 1, text: '召喚時、このカードの幻影を1体出す' },
     { id: 'demo_copy_17', name: '鏡の湖', type: 'field', lineage: 'copy', role: 'engine', rarity: 'rare', cost: 3, text: 'お互い、魔法はすべて2回発動する。展開時：カードを1枚引く' },
     { id: 'demo_copy_23', name: '万象を映す魔神', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'legend', cost: 8, atk: 0, hp: 0, keywords: ['rush'], text: '召喚時、攻撃力と体力が「自分の場のモンスター（幻影を含む）の数×3」になる' },

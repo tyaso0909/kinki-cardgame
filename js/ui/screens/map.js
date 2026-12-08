@@ -5,7 +5,7 @@
      G.ui.run.deckModal(opts)       card grid of the run deck (sell disabled); opts.onPick → pick mode
      G.ui.run.relicsModal()         relic list
      G.ui.run.relicTile(id, opts)   one relic row
-     G.ui.run.cardPick(defId, opts) card + lineage tag (+price)
+     G.ui.run.cardPick(defId, opts) card + lineage tag (+price); opts.detail → a 「詳細」 button under a selectable card
      G.ui.run.tally(deck)           lineage count chips
      G.ui.run.enemyPreview(def)     pre-battle modal for elites/bosses (relics shown before the fight)
 */
@@ -52,16 +52,16 @@
   function cardPick(defId, opts) {
     opts = opts || {};
     const def = G.CardDB.tryGet(defId);
-    const card = ui.renderCard(def || { type: 'spell', name: '？' }, { size: opts.size || 'm', onClick: opts.onClick, selectable: opts.selectable, selected: opts.selected, disabled: opts.disabled });
+    const card = ui.renderCard(def || { type: 'spell', name: '？' }, { size: opts.size || 'm', onClick: opts.onClick, selectable: opts.selectable, selected: opts.selected, disabled: opts.disabled, holdDetail: !!def });
     if (opts.residual) card.classList.add('residual');
     const l = lineageOf(def);
     const kids = [card];
     if (opts.tag !== false && def) kids.push(h('span', { class: 'tag', style: { color: 'var(--' + l + ')' } }, ui.lineageGlyph(l), ui.labels.LINEAGE[l].name, ' / ', ui.labels.RARITY[def.rarity] || ''));
     if (opts.price != null) kids.push(h('span', { class: 'price' + (opts.cant ? ' cant' : '') }, String(opts.price) + 'G'));
     if (opts.below) kids.push(opts.below);
+    // 選ぶためのカード（タップ＝選択）には、効果を確かめる「詳細」ボタンを付ける
+    if (opts.detail && def) kids.push(h('button', { class: 'btn ghost sm pick-detail', type: 'button', onClick: (e) => { e.stopPropagation(); ui.cardDetail(def); } }, '詳細'));
     const wrap = h('div', { class: 'card-pick' + (opts.sold ? ' sold' : '') + (def && def.type === 'field' ? ' is-field' : '') }, kids);
-    // long-press / right-click → detail
-    card.addEventListener('contextmenu', (e) => { e.preventDefault(); if (def) ui.cardDetail(def); });
     return wrap;
   }
 
@@ -102,7 +102,7 @@
     defs.forEach((d) => {
       if (seen[d.id]) return; seen[d.id] = true;
       const allowed = !opts.filter || opts.filter(d);
-      const card = ui.renderCard(d, { size: 'm', count: counts[d.id] > 1 ? counts[d.id] : null, disabled: opts.onPick && !allowed,
+      const card = ui.renderCard(d, { size: 'm', count: counts[d.id] > 1 ? counts[d.id] : null, disabled: opts.onPick && !allowed, holdDetail: !!opts.onPick,
         onClick: opts.onPick ? () => { if (!allowed) return; chosen = d.id; grid.querySelectorAll('.card').forEach((c) => c.classList.toggle('sel', c.dataset.defId === d.id)); if (okBtn) okBtn.disabled = false; } : () => ui.cardDetail(d) });
       grid.appendChild(card);
     });

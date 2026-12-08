@@ -27,6 +27,7 @@
   flex: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;  /* 長押しで詳細を開くので、iOSのメニューを出さない */
   border-radius: 0.7em;
   text-align: left;
   transition: transform var(--t-fast) var(--ease), filter var(--t-fast);

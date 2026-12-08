@@ -40,7 +40,7 @@
       mana: 0, maxMana: 0,
       deck: [], hand: [], board: [], phantoms: [], crests: [], grave: [], exile: [], timed: [], seals: [], vault: [],
       curse: 0, curseLimit: cfg.curseLimit != null ? cfg.curseLimit : 20, chain: 0,
-      manaGainedThisTurn: 0, drawnThisTurn: 0, playedThisTurn: [], returnedToHandThisTurn: 0,
+      manaGainedThisTurn: 0, manaSpentThisTurn: 0, drawnThisTurn: 0, playedThisTurn: [], returnedToHandThisTurn: 0,
       destroyedThisTurn: [], spellsPlayedThisTurn: [], maxDamageDealtOnce: 0,
       extraTurns: 0, skipNextTurn: false,
       nextSpellTimes: 1, nextSummonTimes: 1, nextSpellCostDelta: 0,
@@ -54,7 +54,7 @@
       flags: {},                 // free per-battle flags for cards/relics (e.g. onceUsed)
       relics: (cfg.relics || []).slice(),
       forecastText: null,
-      stats: { damageDealt: 0, cardsPlayed: 0, loops: 0, extraTurns: 0, phantomsCreated: 0, maxChain: 0 }
+      stats: { damageDealt: 0, cardsPlayed: 0, manaGained: 0, loops: 0, extraTurns: 0, phantomsCreated: 0, maxChain: 0 }
     };
     return p;
   }

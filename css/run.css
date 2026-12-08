@@ -72,6 +72,7 @@
 .card-pick .tag svg { width: 12px; height: 12px; }
 .card-pick .price { font-family: var(--font-num); color: var(--gold); font-size: var(--fs-m); }
 .card-pick.sold { opacity: .35; }
+.card-pick .pick-detail { min-height: 30px; padding: 0 14px; font-size: var(--fs-xs); border-color: var(--line-strong); color: var(--ink-dim); }
 .card.residual .card-frame { filter: saturate(.3) brightness(.8); border-style: dashed; }
 
 .run-section { margin-top: var(--sp-3); }

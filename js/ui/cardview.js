@@ -1,6 +1,6 @@
 /* 禁域 — js/ui/cardview.js
    Card rendering.
-   G.ui.renderCard(defOrInst, { size:'s'|'m'|'l', onClick, selectable, selected,
+   G.ui.renderCard(defOrInst, { size:'s'|'m'|'l', onClick, selectable, selected, holdDetail (long-press → detail),
                                 showCost (default true), faceDown, count, disabled })
    G.ui.cardDetail(defOrInst) → Promise (modal)
    G.ui.lineageMeta(lineage) → { name, glyph(), color }
@@ -224,6 +224,8 @@
       onClick: opts.onClick ? (e) => opts.onClick(x, e, el) : null,
     });
 
+    if (opts.holdDetail) longPress(el, () => cardDetail(x));
+
     const frame = h('div', { class: 'card-frame' });
     el.appendChild(frame);
 
@@ -322,7 +324,29 @@
     return ui.modal({ title: def.name, body, wide: true, buttons: [{ label: '閉じる', value: true }] });
   }
 
+  // 長押し（約0.45秒）か右クリックで fn を呼ぶ。長押しのあとのクリック（選択）は打ち消す。
+  // 指が少し動いたら（スクロールなど）取り消す。
+  function longPress(el, fn) {
+    if (!el || el.__lp) return el;
+    el.__lp = true;
+    let timer = null, fired = false, x0 = 0, y0 = 0;
+    const cancel = () => { if (timer) clearTimeout(timer); timer = null; };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button != null && e.button > 0) return;
+      fired = false; x0 = e.clientX; y0 = e.clientY; cancel();
+      timer = setTimeout(() => { timer = null; if (!el.isConnected) return; fired = true; fn(); }, 450);
+    });
+    el.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancel(); });
+    el.addEventListener('pointerup', cancel);
+    el.addEventListener('pointerleave', cancel);
+    el.addEventListener('pointercancel', cancel);
+    el.addEventListener('click', (e) => { if (fired) { e.stopImmediatePropagation(); e.preventDefault(); fired = false; } }, true);
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); cancel(); if (!fired) fn(); });
+    return el;
+  }
+
   ui.renderCard = renderCard;
+  ui.longPress = longPress;
   ui.fitCardText = fitCardText;
   ui.cardDetail = cardDetail;
   ui.lineageGlyph = lineageGlyph;

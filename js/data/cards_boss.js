@@ -90,8 +90,9 @@
     } });
 
   trump({ id: 'boss3_02', name: '奪われた砂時計', type: 'spell', lineage: 'time', role: 'engine', cost: 4, tags: ['extraTurn', 'hourglass'],
-    text: '追加ターンを得る。相手が次のターン開始時に引くカードは0枚になる',
-    effects: { onPlay: async function (ctx) {
+    text: '追加ターンを得る。相手が次のターン開始時に引くカードは0枚になる。使ったあと除外される',
+    // 2026-11-21: exiled after use, so 時盗みの魔女 / 過去からの来訪者 can no longer bring it back for another extra turn
+    effects: { exileAfterUse: true, onPlay: async function (ctx) {
       await ctx.extraTurn(ctx.me);
       ctx.opp.flags.nextDrawCount = 0;
       ctx.log(ctx.opp.name + 'の次のドローは盗まれた');
@@ -224,6 +225,8 @@
     text: '速攻。召喚時、相手の場で一番攻撃力が高いモンスターと同じ攻撃力・体力・効果を持つ',
     effects: { onSummon: async function (ctx) {
       const g = ctx.game;
+      // 2026-11-22: 相手の場の「もう一人の挑戦者」を映したコピーは、もう映さない（互いに映し合う無限ループ防止）
+      if (ctx.card.flags && ctx.card.flags.challengerMirrored) return;
       const list = ctx.monstersOf(ctx.opp);
       if (!list.length) { ctx.log('映す相手がいない'); return; }
       let best = list[0];
@@ -232,6 +235,7 @@
       const copy = g.createCardInst(best.defId, ctx.owner.idx, { isCopy: true });
       copy.atk = g.atkOf(best); copy.hp = g.maxHpOf(best); copy.maxHp = copy.hp;
       copy.keywords = best.keywords.slice(); if (copy.keywords.indexOf('rush') < 0) copy.keywords.push('rush');
+      if (best.defId === self.defId) { copy.flags = copy.flags || {}; copy.flags.challengerMirrored = true; }
       ctx.log('もう一人の挑戦者は' + ctx.nameOf(best) + 'の姿になった');
       g.removeFromZone(self); self.zone = 'limbo';
       await ctx.toGrave(self, { reason: 'transformed' });

@@ -287,19 +287,28 @@
     }
     if (zone === 'deck') { ui.toast(p.name + 'の山札：' + p.deck.length + '枚'); return; }
     if (zone === 'theft') { ui.toast('時間の窃盗：あと' + p.flags.turnsUntilTheft + 'ターンで、あなたのターンが奪われる'); return; }
+    if (zone === 'forecastLock') {
+      const edef = p.enemyDefId && G.EnemyDB.has(p.enemyDefId) ? G.EnemyDB.get(p.enemyDefId) : null;
+      ui.toast(((edef && edef.forecastLockLabel) || '予告まで') + '：あと' + g.forecastLockLeft(who) + 'ターン（' + p.name + 'のターンで数える）。それまで予告は出ない');
+      return;
+    }
     if (zone === 'curse') { ui.toast(p.name + 'の呪詛 ' + p.curse + ' / ' + p.curseLimit + '　（上限で敗北）'); return; }
     if (zone === 'reserves') {
-      if (who === 0) ui.toast('相手が仕掛けた予約魔法：' + p.reserves.length + '枚（あなたの次のターンに効く）');
-      else ui.toast('あなたが仕掛けた予約魔法：' + p.reserves.length + '枚');
+      // show the reserve spells themselves (p.reserves = the ones aimed at player `who`); tapping one opens its detail
+      const list = p.reserves.map((r) => r.card).filter(Boolean);
+      if (!list.length) { ui.toast('予約魔法はない'); return; }
+      const live = g.active === who && p.reserves.some((r) => r.setTurn < g.turn); // set on an earlier turn = active now
+      const sub = (who === 0 ? 'あなた' : '相手') + (live ? 'のこのターンの間、効いている' : 'の次のターンに効く') + '。カードを押すと詳しい説明が見られる';
+      showPile(who === 0 ? '相手が仕掛けた予約魔法' : 'あなたが仕掛けた予約魔法', list, sub, { size: 'm' });
       return;
     }
     const cards = p[zone] || [];
     showPile((who === 0 ? '自分の' : '相手の') + (zoneTitles[zone] || zone), cards, zone === 'seals' ? (typeof g.distinctKeys === 'function' ? '鍵 ' + g.distinctKeys(who) + ' / 5' : null) : null);
   }
-  function showPile(title, cards, sub) {
-    const grid = h('div', { class: 'bt-pilegrid' });
+  function showPile(title, cards, sub, opts) {
+    const grid = h('div', { class: 'bt-pilegrid' + (opts && opts.size === 'm' ? ' size-m' : '') });
     if (!cards.length) grid.appendChild(h('p', { class: 't-dim' }, 'カードはありません'));
-    cards.slice().reverse().forEach((c) => grid.appendChild(ui.renderCard(c, { size: 's', onClick: () => ui.cardDetail(c) })));
+    cards.slice().reverse().forEach((c) => grid.appendChild(ui.renderCard(c, { size: (opts && opts.size) || 's', onClick: () => ui.cardDetail(c) })));
     ui.modal({ title: title + '（' + cards.length + '）', body: h('div', null, sub ? h('p', { class: 't-dim t-s' }, sub) : null, grid), wide: true });
   }
   function onAbilityTap(uid) {
@@ -428,7 +437,7 @@
         ui.clear(grid);
         cands.forEach((c) => {
           const on = picked.indexOf(c) >= 0;
-          const card = ui.renderCard(c, { size: 'm', selectable: true, selected: on, onClick: () => {
+          const card = ui.renderCard(c, { size: 'm', selectable: true, selected: on, holdDetail: true, onClick: () => {
             const i = picked.indexOf(c);
             if (i >= 0) picked.splice(i, 1);
             else if (picked.length < count) picked.push(c);
@@ -786,7 +795,7 @@
         break;
       }
       case 'reserveSet':
-        refresh(); await A.banner({ title: '予約魔法が仕掛けられた', kind: p.who === 0 ? 'mine' : 'theirs', ms: 800 }); break;
+        refresh(); await A.banner({ eyebrow: '予約魔法が仕掛けられた', title: (G.CardDB.tryGet(p.defId) || { name: '' }).name, sub: '「予約」を押すと効果を確認できる', kind: p.who === 0 ? 'mine' : 'theirs', ms: 1100 }); break;
       case 'timedTick': {
         refresh();
         const c = cardEl(p.uid);

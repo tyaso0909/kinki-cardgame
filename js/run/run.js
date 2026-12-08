@@ -245,9 +245,10 @@
       effects: { scope: 'any', modDamage: function (ctx, ev) { return ev.isPlayer && ev.target.idx === ctx.owner.idx ? ev.amount * 2 : ev.amount; } } });
   }
   Run.pendingBattle = function () { return S().pending.battle || null; };
-  // Enemy life ramps up along the act's map: +6% per map row for normal enemies and elites (row 0 = ×1.0,
-  // row 5 = ×1.3). Bosses are fixed. Depth multipliers (G.Depth.modifiers) and festival doubleLife apply on top.
-  Run.ROW_LIFE_RAMP = 0.06;
+  // Enemy life ramps up along the act's map: +3% per map row for normal enemies and elites (row 0 = ×1.0,
+  // row 10 = ×1.3 — the same end point as the old 7-row map's +6%). Bosses are fixed. Depth multipliers
+  // (G.Depth.modifiers) and festival doubleLife apply on top.
+  Run.ROW_LIFE_RAMP = 0.03;
   Run.rowLifeMul = function (def, row) { return def && (def.kind === 'boss' || def.isBoss) ? 1 : 1 + Run.ROW_LIFE_RAMP * Math.max(0, row || 0); };
   // The life an enemy will actually have in this run at this map row (used by battles and map previews).
   Run.enemyLife = function (enemyIdOrDef, row) {

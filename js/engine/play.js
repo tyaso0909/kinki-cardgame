@@ -36,6 +36,9 @@
     switch (def.type) {
       case 'spell': {
         if (def.reserve && !opts.isCopy) {
+          // 2026-12: 予約魔法の「使ったときにすぐ起きる部分」（忘却の波のバウンス）
+          if (typeof def.effects.onCast === 'function') await def.effects.onCast(this.makeCtx(pIdx, inst, ctxOpts));
+          if (this.winner !== null) return;
           await this.setReserve(inst, pIdx);
           return;
         }
@@ -71,7 +74,7 @@
         if (inst.zone === 'limbo') {
           const ctx = this.makeCtx(pIdx, inst);
           if (opts.isCopy || inst.isCopy) inst.zone = 'void';
-          else if (inst.flags.reprised || opts.exileAfter) await ctx.exile(inst);
+          else if (inst.flags.reprised || opts.exileAfter || def.effects.exileAfterUse) await ctx.exile(inst); // exileAfterUse: 奪われた砂時計
           else if (this.status(pIdx, 'spellsReturnToHand') || def.effects.returnsToHand) await ctx.returnToHand(inst);
           else if (def.effects.returnsToDeckTop) await ctx.bounceToDeckTop(inst);
           else await ctx.toGrave(inst, { reason: 'resolved' });
@@ -139,6 +142,8 @@
     const ctx = this.makeCtx(pIdx, inst);
     // pay
     p.mana -= finalCost;
+    p.manaSpentThisTurn = (p.manaSpentThisTurn || 0) + finalCost; // 焔帝竜
+    inst.paidCost = finalCost; // 火喰い竜: 軽くなったコスト
     this.emit('manaChange', { who: pIdx, mana: p.mana, delta: -finalCost });
     if (def.type === 'spell' && p.nextSpellCostDelta) p.nextSpellCostDelta = 0;
     // leave hand/grave
@@ -233,7 +238,7 @@
     const turns = (this.status(pIdx, 'reserveLasts') || 1);
     const res = { uid: inst.uid, defId: def.id, owner: pIdx, target: opp.idx, turnsLeft: turns, setTurn: this.turn, card: inst };
     opp.reserves.push(res);
-    this.addLog(p.name + 'は予約魔法を仕掛けた');
+    this.addLog(p.name + 'は予約魔法「' + def.name + '」を仕掛けた');
     this.emit('reserveSet', { who: pIdx, target: opp.idx, uid: inst.uid, defId: def.id, count: opp.reserves.length });
     return res;
   };
@@ -293,6 +298,12 @@
     const def = G.CardDB.get(attacker.defId);
     const ctx = this.makeCtx(pIdx, attacker);
     const target = targetUid === 'face' ? opp : this.findCard(targetUid);
+    // 2026-12 重力の谷: 攻撃するとき、そのターンの終わりまで攻撃力-2（同じターンに何度攻撃しても1回だけ）
+    const pen = this.status(pIdx, 'attackAtkPenalty') || 0;
+    if (pen && attacker.flags.gravityTurn !== this.turn) {
+      attacker.flags.gravityTurn = this.turn;
+      ctx.buff(attacker, { atk: -pen, until: 'endOfTurn' });
+    }
     const atk = this.atkOf(attacker);
     this.addLog(p.name + 'の' + def.name + 'が' + (targetUid === 'face' ? opp.name : G.CardDB.get(target.defId).name) + 'を攻撃（' + atk + '）');
     this.emit('attack', { who: pIdx, uid: attacker.uid, target: targetUid === 'face' ? 'face' : target.uid });

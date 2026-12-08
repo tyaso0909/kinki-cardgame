@@ -357,7 +357,9 @@
     forecastText: '次のターン、無限ループを開始する',
     enrage: { threshold: 0.5, text: '二重螺旋：毎ターン開始時、職人の予備部品を1枚手札に加える', apply: function (game, idx) { installRelic(game, idx, ENRAGE.boss1); } },
     lastWords: '……あと一周で、終わったのに。', diary: '歯車の音が止まらない。止め方を書いたメモを、どこかに挟んだはずだ。',
-    teaches: 'パーツを1枚潰せば止まる', reward: { gold: [120, 120], auxCard: '職人の予備部品', tabooChoices: 3 } });
+    // 工房は3ターン目から動き出す: no forecast (so no loop) before the end of the boss's 3rd turn
+    forecastFromTurn: 3, forecastLockLabel: '工房の始動まで',
+    teaches: 'パーツを1枚潰せば止まる。工房が動き出すのは3ターン目から', reward: { gold: [120, 120], auxCard: '職人の予備部品', tabooChoices: 3 } });
 
   register({ id: 'boss_storm_magus', name: 'ストームの魔術師', tier: 'boss', act: 2, life: 125, lineage: ['chain'], style: 'charge',
     field: '帯電する天空', relics: ['雷鳴の指揮棒', '嵐の目'],
@@ -385,11 +387,12 @@
     lastWords: '返すよ……全部、返すから。', diary: '盗んだ時間で何をしようとしていたのか、もう思い出せない。',
     teaches: '自分のターンが来る前に備えておく', reward: { gold: [120, 120], auxCard: 'くすねた一秒', tabooChoices: 4 } });
 
-  register({ id: 'boss_collector', name: '蒐集者', tier: 'boss', act: 1, life: 50, lineage: ['doom'], style: 'specialWin',
+  // 2026-11-22: life 50 → 75
+  register({ id: 'boss_collector', name: '蒐集者', tier: 'boss', act: 1, life: 75, lineage: ['doom'], style: 'specialWin',
     field: '静かな博物館', relics: ['鑑定士のルーペ', '埃をかぶった鍵束'],
     trumps: ['陳列棚の鍵', '蒐集の目録', '最後の展示', '標本の巨人'],
     introText: '静かな博物館。棚にはまだ空きがある。蒐集者は、こちらのデッキを値踏みした。',
-    deck: [D('終末への門', 6), D('陳列棚の鍵', 2),
+    deck: [D('終末への門', 3), D('波間の選別', 3), D('陳列棚の鍵', 2), // 2026-11-22: 門 6 → 3, +波間の選別 3
       D('蒐集の目録'), D('骨の祭司', 2), D('水鏡の占い', 2), D('全知の雫'), D('最後の展示'), D('標本の巨人'),
       D('封言の呪文', 2), D('渦潮の番人', 2), D('墓場の骸骨兵', 2), D('呪いを運ぶ鴉'), D('深淵の問い'), D('終焉を告げる騎士'), D('呪文喰らいの魔獣'), D('蒐集家の網', 2), D('ガラス瓶の妖精', 2)],
     hazard: [H(function (g, e) { return g.distinctKeys(e.idx) >= 1; }, 20), H(function (g, e) { return g.distinctKeys(e.idx) >= 2; }, 20),
@@ -400,7 +403,8 @@
     teaches: '特殊勝利は放っておけない', reward: { gold: [120, 120], auxCard: '蒐集家の網', tabooChoices: 3 } });
 
   const MIRROR_TRUMPS = [D('鏡像の写し', 2), D('裏返った姿見'), D('終わりの自画像'), D('もう一人の挑戦者')];
-  register({ id: 'boss_mirror_lord', name: '鏡の主', tier: 'boss', act: 3, life: 200, lineage: ['copy'], style: 'mirror',
+  // 2026-11-22: life 200 → 175
+  register({ id: 'boss_mirror_lord', name: '鏡の主', tier: 'boss', act: 3, life: 175, lineage: ['copy'], style: 'mirror',
     field: '合わせ鏡の間', relics: ['曇った姿見'], copyPlayerRelics: true,
     trumps: ['鏡像の写し', '裏返った姿見', '終わりの自画像', 'もう一人の挑戦者'],
     introText: '合わせ鏡の間。向こう側の自分が、先に手を振った。',

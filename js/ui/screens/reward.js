@@ -53,7 +53,7 @@
       if (r.tabooTaken) blk.appendChild(r.tabooChosen ? h('div', { class: 'card-row' }, ui.run.cardPick(r.tabooChosen, { onClick: () => ui.cardDetail(G.CardDB.get(r.tabooChosen)) })) : h('div', { class: 'rw-chosen' }, '禁忌には触れなかった'));
       else {
         let sel = null;
-        const picks = r.taboo.map((id) => ui.run.cardPick(id, { selectable: true, onClick: () => { sel = id; picks.forEach((p, k) => p.querySelector('.card').classList.toggle('sel', r.taboo[k] === id)); take.disabled = false; } }));
+        const picks = r.taboo.map((id) => ui.run.cardPick(id, { selectable: true, detail: true, onClick: () => { sel = id; picks.forEach((p, k) => p.querySelector('.card').classList.toggle('sel', r.taboo[k] === id)); take.disabled = false; } }));
         const take = h('button', { class: 'btn primary', type: 'button', disabled: true, onClick: () => { G.Run.takeTaboo(sel); render(root); } }, 'デッキに加える');
         blk.appendChild(h('div', { class: 'card-row' }, picks));
         blk.appendChild(h('div', { class: 'row-actions' }, h('button', { class: 'btn ghost', type: 'button', onClick: () => { G.Run.takeTaboo(null); render(root); } }, 'スキップ'), take));
@@ -67,7 +67,7 @@
       else blk.appendChild(h('div', { class: 'row-actions' }, h('button', { class: 'btn ghost', type: 'button', onClick: () => { G.Run.takeAux(false); render(root); } }, 'いらない'), h('button', { class: 'btn primary', type: 'button', onClick: () => { G.Run.takeAux(true); render(root); } }, 'デッキに加える')));
       col.appendChild(blk);
     }
-    if (r.auxCodex) col.appendChild(h('div', { class: 'rw-block boss' }, h('h2', null, '図鑑に登録'), h('div', { class: 'card-row' }, ui.run.cardPick(r.auxCodex)), h('p', { class: 't-dim t-s', style: { marginTop: '8px' } }, '次のラン以降、パックから出るようになる。')));
+    if (r.auxCodex) col.appendChild(h('div', { class: 'rw-block boss' }, h('h2', null, '図鑑に登録'), h('div', { class: 'card-row' }, ui.run.cardPick(r.auxCodex, { onClick: () => ui.cardDetail(G.CardDB.get(r.auxCodex)) })), h('p', { class: 't-dim t-s', style: { marginTop: '8px' } }, '次のラン以降、パックから出るようになる。')));
 
     const pending = (r.cards && !r.cardTaken) || (r.cardsExtra && !r.cardExtraTaken) || (r.packs && !r.packTaken) || (r.bossRelics && !r.bossRelicTaken) || (r.taboo && !r.tabooTaken) || (r.auxCard && !r.auxTaken);
     const nextLabel = r.boss ? (st.act >= 3 ? 'ランの結果へ' : '第' + ['一', '二', '三'][st.act] + '幕へ') : 'マップへ戻る';
@@ -83,7 +83,7 @@
     if (taken) blk.appendChild(chosen ? h('div', { class: 'card-row' }, ui.run.cardPick(chosen, { onClick: () => ui.cardDetail(G.CardDB.get(chosen)) })) : h('div', { class: 'rw-chosen' }, '受け取らなかった'));
     else {
       let sel = null;
-      const picks = r[key].map((id) => ui.run.cardPick(id, { selectable: true, onClick: () => { sel = id; picks.forEach((p, k) => p.querySelector('.card').classList.toggle('sel', r[key][k] === id)); btn.disabled = false; } }));
+      const picks = r[key].map((id) => ui.run.cardPick(id, { selectable: true, detail: true, onClick: () => { sel = id; picks.forEach((p, k) => p.querySelector('.card').classList.toggle('sel', r[key][k] === id)); btn.disabled = false; } }));
       const btn = h('button', { class: 'btn primary', type: 'button', disabled: true, onClick: () => { take(sel); render(S.root); } }, 'デッキに加える');
       blk.appendChild(h('div', { class: 'card-row' }, picks));
       blk.appendChild(h('div', { class: 'row-actions' }, h('button', { class: 'btn ghost', type: 'button', onClick: () => { take(null); render(S.root); } }, 'スキップ'), btn));

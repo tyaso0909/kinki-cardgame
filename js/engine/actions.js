@@ -71,6 +71,7 @@
     if (amount <= 0) return 0;
     p.mana += amount;
     p.manaGainedThisTurn += amount;
+    p.stats.manaGained = (p.stats.manaGained || 0) + amount; // 焔帝竜: この戦闘中に効果で得たマナ
     g.emit('manaChange', { who: p.idx, mana: p.mana, delta: amount });
     this.log(p.name + 'はマナ+' + amount + '（' + p.mana + '）');
     if (g._manaDepth === 0) {
@@ -114,6 +115,13 @@
     if (!opts.noModify) n = g.modify('modDrawCount', { who: p.idx, count: n }, 'count');
     const drawn = [];
     for (let i = 0; i < n; i++) {
+      // 2026-11-22: 曇った姿見など — 山札が初めて尽きたとき、墓地を山札に戻して切り直す（1戦に1回）
+      if (!p.deck.length && p.grave.length && !p.flags.reshuffledOnEmpty && g.status(p.idx, 'reshuffleOnEmpty')) {
+        p.flags.reshuffledOnEmpty = true;
+        this.log(p.name + 'の山札が尽きた――墓地のカードが山札に映し戻される');
+        this.shuffleGraveIntoDeck(p);
+        g.emit('reshuffleOnEmpty', { who: p.idx });
+      }
       if (!p.deck.length) {
         p.deckedOut = true;
         this.log(p.name + 'は山札からカードを引けない！');

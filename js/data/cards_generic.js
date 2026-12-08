@@ -62,9 +62,10 @@
     } } });
 
   // 4 消滅の光
-  reg({ id: 'gen_04', name: '消滅の光', type: 'spell', role: 'disrupt', rarity: 'common', cost: 2,
-    text: 'モンスター1体を除外する', targets: Fx.T.anyMonster,
-    effects: { onPlay: Fx.exileTarget() } });
+  // 2026-12 除去の調整（工房）: コスト2→1、除外 → 破壊
+  reg({ id: 'gen_04', name: '消滅の光', type: 'spell', role: 'disrupt', rarity: 'common', cost: 1,
+    text: 'モンスター1体を破壊する', targets: Fx.T.anyMonster,
+    effects: { onPlay: Fx.destroyTarget() } });
 
   // 5 墓地清め
   reg({ id: 'gen_05', name: '墓地清め', type: 'spell', role: 'disrupt', rarity: 'common', cost: 1,
@@ -89,7 +90,8 @@
     reserveHooks: { grants: [{ key: 'costDelta', value: 1 }] } });
 
   // 9 手札崩し
-  reg({ id: 'gen_09', name: '手札崩し', type: 'spell', role: 'disrupt', rarity: 'common', cost: 2,
+  // 2026-12 除去の調整（工房）: コスト2→1
+  reg({ id: 'gen_09', name: '手札崩し', type: 'spell', role: 'disrupt', rarity: 'common', cost: 1,
     text: '相手の手札をランダムに2枚捨てさせる',
     effects: { onPlay: Fx.oppDiscard(2) } });
 
@@ -110,7 +112,7 @@
 
   // 13 ただの草原
   reg({ id: 'gen_13', name: 'ただの草原', type: 'field', role: 'disrupt', rarity: 'common', cost: 1,
-    text: '効果なし。展開時：カードを1枚引く（敵のフィールドを安く上書きする用）',
+    text: '効果なし。展開時：カードを1枚引く',
     effects: { onPlace: Fx.draw(1) } });
 
   // 14 反魔の護符
@@ -136,12 +138,20 @@
     reserveHooks: { onActivate: async function (ctx, ev) { ctx.setStatus(ev.who, 'reflectFirstDamage', true, { untilEndOfTurnOf: 'thisTurn' }); } } });
 
   // 18 簒奪の儀
+  // 2026-12 除去の調整（工房）: 奪う → 破壊して、同じ名前の朧を自分の場に出す
   reg({ id: 'gen_18', name: '簒奪の儀', type: 'spell', role: 'disrupt', rarity: 'rare', cost: 3,
-    text: '相手の場のモンスター1体を奪い、自分の場に置く', targets: Fx.T.enemyMonster,
-    effects: { onPlay: Fx.stealTarget() } });
+    text: '相手の場のモンスター1体を破壊し、同じ名前のモンスターの朧を自分の場に出す', targets: Fx.T.enemyMonster,
+    effects: { onPlay: async function (ctx) {
+      const t = ctx.targets[0];
+      if (!t || t.uid === undefined || !ctx.game.isInPlay(t)) return;
+      const defId = t.defId;
+      await ctx.destroy(t, { source: ctx.card });
+      if (ctx.game.winner === null) await ctx.summonOboro(defId, ctx.me);
+    } } });
 
   // 19 封印の鎖
-  reg({ id: 'gen_19', name: '封印の鎖', type: 'spell', role: 'disrupt', rarity: 'rare', cost: 4,
+  // 2026-12 除去の調整（工房）: コスト4→2
+  reg({ id: 'gen_19', name: '封印の鎖', type: 'spell', role: 'disrupt', rarity: 'rare', cost: 2,
     text: '紋章1枚を除去する（禁忌の紋章は除去できない）',
     targets: { kind: 'crest', side: 'any', count: 1, prompt: '除去する紋章を選ぶ', filter: function (ctx, c) { return DB.get(c.defId).rarity !== 'taboo'; } },
     effects: { onPlay: async function (ctx) { const t = ctx.targets[0]; if (t && t.uid !== undefined) await ctx.removeCrest(t); } } });
@@ -168,8 +178,9 @@
     } });
 
   // 23 先読みの賢者
-  reg({ id: 'gen_23', name: '先読みの賢者', type: 'monster', role: 'disrupt', rarity: 'rare', cost: 2, atk: 1, hp: 2,
-    text: '1/2。召喚時、相手の手札と山札の上5枚を見て、そのうち1枚を除外する',
+  // 2026-12 除去の調整（工房）: 1/2 → 2/2
+  reg({ id: 'gen_23', name: '先読みの賢者', type: 'monster', role: 'disrupt', rarity: 'rare', cost: 2, atk: 2, hp: 2,
+    text: '2/2。召喚時、相手の手札と山札の上5枚を見て、そのうち1枚を除外する',
     effects: { onSummon: async function (ctx) {
       const hand = ctx.opp.hand.slice(), top = ctx.lookTop(5, ctx.opp).slice();
       U.reveal(ctx, hand, ctx.opp.idx, 'hand'); U.reveal(ctx, top, ctx.opp.idx, 'deck');
@@ -193,8 +204,9 @@
     reserveHooks: { grants: [{ key: 'invertEffects', value: true }] } });
 
   // 26 虚無の顎
-  reg({ id: 'gen_26', name: '虚無の顎', type: 'monster', role: 'disrupt', rarity: 'legend', cost: 6, atk: 5, hp: 5,
-    text: '5/5。召喚時、相手の場・手札・墓地から、好きなカード3枚を除外する',
+  // 2026-12 工房の調整: コスト6→4、3/4
+  reg({ id: 'gen_26', name: '虚無の顎', type: 'monster', role: 'disrupt', rarity: 'legend', cost: 4, atk: 3, hp: 4,
+    text: '3/4。召喚時、相手の場・手札・墓地から、好きなカード3枚を除外する',
     effects: { onSummon: async function (ctx) {
       for (let i = 0; i < 3; i++) {
         const c = await U.chooseCardAcross(ctx, ctx.opp, ['board', 'phantoms', 'hand', 'grave'], null, '除外するカードを選ぶ（' + (i + 1) + '/3）');
@@ -227,25 +239,31 @@
     } } });
 
   // 30 世界の再創造（禁忌）
+  // 2026-12 除去の調整（工房）: 除外 → それぞれの山札に戻してシャッフル。最大マナは変えず、お互い5枚引いてマナ+5
   reg({ id: 'gen_30', name: '世界の再創造', type: 'spell', role: 'disrupt', rarity: 'taboo', cost: 7,
-    text: 'お互いの場・手札・墓地・紋章・フィールドをすべて除外する。お互い5枚引き、最大マナ5から再開する。ライフと呪詛はそのまま',
+    text: 'お互いの場・手札・墓地・紋章・フィールドのカードをすべて持ち主の山札に戻してシャッフルする。その後、お互い5枚引き、マナを5回復する。ライフと呪詛はそのまま',
     effects: { onPlay: async function (ctx) {
       const g = ctx.game;
+      // 場を離れたときの効果（巡る不死鳥の「手札に戻る」など）があっても、必ず持ち主の山札へ
+      async function sink(c) {
+        if (c.isPhantom || c.isCopy) { g.removeFromZone(c); c.zone = 'void'; return; }
+        const owner = c.stolenFrom !== null && c.stolenFrom !== undefined ? c.stolenFrom : c.owner;
+        if (c.zone === 'board' || c.zone === 'crests' || c.zone === 'field') await ctx._leave(c, 'deck', true);
+        else g.removeFromZone(c);
+        c.damage = 0; c.buffs = []; c.timedCount = null; c.stolenFrom = null;
+        ctx.putOnBottom(c, g.players[owner]);
+      }
       for (let i = 0; i < 2; i++) {
         const p = g.players[i];
-        const all = p.board.concat(p.phantoms, p.crests, p.hand, p.grave);
-        for (let k = 0; k < all.length; k++) await ctx.exile(all[k]);
+        const all = p.phantoms.concat(p.board, p.crests, p.hand, p.grave);
+        for (let k = 0; k < all.length; k++) await sink(all[k]);
       }
-      if (g.field) await ctx.exile(g.field);
-      if (ctx.card && ctx.card.zone === 'limbo') await ctx.exile(ctx.card);
-      for (let i = 0; i < 2; i++) {
-        const p = g.players[i];
-        p.maxMana = 5;
-        if (p.mana > 5) p.mana = 5;
-        g.emit('manaChange', { who: i, mana: p.mana, maxMana: p.maxMana, delta: 0 });
-      }
-      ctx.log('世界は作り直された。最大マナは5に');
+      if (g.field) await sink(g.field);
+      if (ctx.card && ctx.card.zone === 'limbo') ctx.putOnBottom(ctx.card, ctx.me);
+      for (let i = 0; i < 2; i++) ctx.shuffleDeck(g.players[i]);
+      ctx.log('世界は作り直された。すべてが山札に還った');
       await ctx.draw(5, g.players[g.active]);
       await ctx.draw(5, g.players[1 - g.active]);
+      for (let i = 0; i < 2 && g.winner === null; i++) await ctx.gainMana(5, g.players[i]);
     } } });
 })(globalThis.G = globalThis.G || {});

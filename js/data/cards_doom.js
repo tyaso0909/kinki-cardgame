@@ -142,15 +142,17 @@
       effects: { onPlay: Fx.dmgOpp(Fx.oppCurse(2)) } },
     // 17
     { id: 'doom_17', name: '屍山の巨人', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'rare', cost: 6, atk: 0, hp: 0, keywords: ['rush'], tags: ['finisher'],
-      text: 'X/X。速攻。Xは自分の墓地のモンスターの数×2',
+      // 2026-12 工房の調整: Xは自分の墓地のカードの数×3。召喚時、相手のモンスターすべてと相手にXダメージ
+      text: 'X/X。速攻。Xは自分の墓地のカードの数×3。召喚時、相手のモンスターすべてと相手にXダメージを与える',
       effects: {
-        // stats are fixed at summon time (0/0 printed; dies immediately if the grave has no monsters)
+        // stats are fixed at summon time (0/0 printed; dies immediately if the grave is empty)
         onSummon: async function (ctx) {
-          const x = ctx.countZone(ctx.me, 'grave', function (c) { return isMonsterDef(c); }) * 2;
+          const x = ctx.me.grave.length * 3;
           const inst = ctx.card;
           inst.atk = x; inst.hp = x; inst.maxHp = x; inst.damage = 0;
           ctx.log('屍山の巨人は' + x + '/' + x + 'になった');
-          if (x <= 0) await ctx.destroy(inst);
+          if (x <= 0) { await ctx.destroy(inst); return; }
+          await Fx.dmgOppAndBoard(x)(ctx);
         }
       } },
     // 19
@@ -195,9 +197,27 @@
       flavor: '宣告は一度きり。聞き返しても、二度言う。',
       effects: { onPlay: async function (ctx) { if (!ctx.opp.curse) { ctx.log('相手に呪詛はない'); return; } await ctx.addCurse(ctx.opp, ctx.opp.curse); } } },
     // 24
-    { id: 'doom_24', name: '冥界の門番', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'legend', cost: 7, atk: 6, hp: 6, tags: ['finisher', 'loopPart'],
-      text: '6/6。常在：自分のモンスター（幻影を含む）が破壊されるたび、相手に呪詛2',
-      effects: { onMonsterDestroyed: Fx.curse(2) } },
+    // 2026-12 工房の調整: 7/8・守護。召喚時、自分のほかのモンスターと相手のモンスターを1体ずつ破壊（どちらかがいなければ何も起きない）。
+    // 自分のモンスターが破壊されるたび、呪詛2に加えてこのカードに+2/+2
+    { id: 'doom_24', name: '冥界の門番', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'legend', cost: 7, atk: 7, hp: 8, keywords: ['guard'], tags: ['finisher', 'loopPart'],
+      text: '7/8。守護。召喚時、他の味方1体と敵1体を破壊。常在：味方が破壊されるたび、相手に呪詛2、このカード+2/+2',
+      effects: {
+        onSummon: async function (ctx) {
+          const g = ctx.game, self = ctx.card;
+          const mine = ctx.monstersOf(ctx.me).filter(function (m) { return m !== self; });
+          const theirs = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
+          if (!mine.length || !theirs.length) { ctx.log('差し出すモンスターか、破壊する相手のモンスターがいない'); return; }
+          const a = await ctx.pick({ kind: 'monster', side: 'ally', count: 1, filter: function (c2, m) { return mine.indexOf(m) >= 0; }, prompt: '差し出す自分のモンスターを選ぶ', aiHint: 'sacrifice' });
+          const b = await ctx.pick({ kind: 'monster', side: 'enemy', count: 1, filter: function (c2, m) { return theirs.indexOf(m) >= 0; }, prompt: '破壊する相手のモンスターを選ぶ' });
+          const mineT = a[0] || mine[0], theirT = b[0] || theirs[0];
+          if (g.isInPlay(mineT)) await ctx.destroy(mineT, { source: self });
+          if (g.winner === null && g.isInPlay(theirT)) await ctx.destroy(theirT, { source: self });
+        },
+        onMonsterDestroyed: async function (ctx, ev) {
+          await ctx.addCurse(ctx.opp, 2);
+          if (ev.card !== ctx.card && ctx.game.isInPlay(ctx.card)) await ctx.buff(ctx.card, { atk: 2, hp: 2 });
+        }
+      } },
     // 25
     { id: 'doom_25', name: '終末の預言書', type: 'crest', lineage: 'doom', role: 'finisher', rarity: 'taboo', cost: 9, timed: 3, tags: ['finisher'],
       text: '時限3：自分が勝利する。この時限カウントは、減らす効果を受けない。このカードは除去されない',

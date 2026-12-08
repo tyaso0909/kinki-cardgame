@@ -51,11 +51,14 @@
         });
         // cancelled / not enough chosen: nothing happens and the once-per-turn use is given back
         if (picked.length < TABOO_COST) { ctx.card.flags.abilityUsedTurn = null; ctx.log('禁忌召喚をやめた'); return; }
+        let sacCost = 0; // 禁忌の劫火竜: 破壊したモンスターのコストの合計
+        picked.forEach(function (m) { const c = defOf(m).cost; if (typeof c === 'number' && c < 99) sacCost += c; });
         for (let i = 0; i < picked.length; i++) if (g.isInPlay(picked[i])) await ctx.destroy(picked[i], { source: ctx.card });
         if (g.winner !== null) return;
         if (ctx.me.board.length >= ctx.status(ctx.me, 'maxBoard')) { ctx.log('場がいっぱいで出せない'); return; }
         const inst = g.createCardInst(ctx.card.defId, ctx.me.idx, {});
         inst.oboro = true;
+        inst.flags.tabooSacCost = sacCost;
         ctx.log(ctx.me.name + 'は朧の' + ctx.nameOf(inst) + 'を場に出した');
         await ctx.summon(inst, ctx.me);
       }
@@ -87,10 +90,11 @@
         await ctx.damage(ctx.opp, n * 3);
       } } },
     { id: 'accel_38', name: '原初の焔竜', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'legend',
-      cost: 9, atk: 9, hp: 9, keywords: ['rush'], tags: ['dragon', 'finisher'],
-      text: '9/9。速攻。召喚時、自分の場の他の竜すべてに速攻と+3/+3',
+      // 2026-12 工房の調整: 12/12、場の竜1体につきコスト-2
+      cost: 9, atk: 12, hp: 12, keywords: ['rush'], tags: ['dragon', 'finisher'],
+      text: '12/12。速攻。自分の場の竜1体につき、このカードのコスト-2。召喚時、自分の場の他の竜すべてに速攻と+3/+3',
       flavor: '最初の火は、竜が吐いた。',
-      effects: { onSummon: async function (ctx) {
+      effects: { costMod: function (ctx) { return -2 * ctx.monstersOf(ctx.me).filter(isDragon).length; }, onSummon: async function (ctx) {
         const list = myDragons(ctx).filter(function (m) { return m !== ctx.card; });
         for (let i = 0; i < list.length; i++) { ctx.addKeyword(list[i], 'rush'); await ctx.buff(list[i], { atk: 3, hp: 3 }); }
       } } },
@@ -103,14 +107,33 @@
       cost: 3, text: '自分が竜を出すたび、カードを2枚引く',
       effects: { onMonsterSummoned: async function (ctx, ev) { if (ev.card && isDragon(ev.card)) await ctx.draw(2); } } },
     { id: 'cycle_33', name: '大渦の古竜', type: 'monster', lineage: 'cycle', role: 'engine', rarity: 'legend',
-      cost: 9, atk: 8, hp: 10, tags: ['dragon'],
-      text: '8/10。召喚時、自分の墓地の竜をすべて手札に戻す',
+      // 2026-12 工房の調整: 10/10・守護、墓地3枚につきコスト-1、戻した竜のコスト合計を相手のモンスター（古い順）→相手に割り振る
+      cost: 9, atk: 10, hp: 10, keywords: ['guard'], tags: ['dragon'],
+      text: '10/10。守護。墓地3枚につきコスト-1。召喚時、墓地の竜を全て手札に戻し、そのコスト分のダメージを相手側に割り振る',
       flavor: '渦の底には、沈んだ竜の数だけ目がある。',
-      effects: { onSummon: async function (ctx) {
-        const list = ctx.me.grave.filter(isDragon);
-        if (!list.length) { ctx.log('墓地に竜がいない'); return; }
-        for (let i = 0; i < list.length; i++) await ctx.addToHand(list[i], ctx.me);
-      } } },
+      effects: {
+        costMod: function (ctx) { return -Math.floor(ctx.me.grave.length / 3); },
+        onSummon: async function (ctx) {
+          const list = ctx.me.grave.filter(isDragon);
+          if (!list.length) { ctx.log('墓地に竜がいない'); return; }
+          let total = 0;
+          list.forEach(function (c) { const k = defOf(c).cost; if (typeof k === 'number' && k < 99) total += k; });
+          for (let i = 0; i < list.length; i++) await ctx.addToHand(list[i], ctx.me);
+          // 割り振り：場に長くいるモンスターから順に、倒しきれる分ずつ。モンスターがいなくなったら相手へ
+          const g = ctx.game;
+          let rest = total;
+          const order = ctx.opp.board.concat(ctx.opp.phantoms).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
+          for (let i = 0; i < order.length && rest > 0 && g.winner === null; i++) {
+            const m = order[i];
+            if (!g.isInPlay(m)) continue;
+            const need = Math.max(1, g.hpOf(m));
+            const d = Math.min(rest, need);
+            rest -= d;
+            await ctx.damage(m, d);
+          }
+          if (rest > 0 && g.winner === null) await ctx.damage(ctx.opp, rest);
+        }
+      } },
     // ================================================================ 連鎖（雷竜）
     { id: 'chain_32', name: '雷竜の雛', type: 'monster', lineage: 'chain', role: 'fuel', rarity: 'common',
       cost: 0, atk: 1, hp: 1, keywords: ['charge'], tags: ['dragon'],
@@ -125,11 +148,12 @@
         list.forEach(function (m) { ctx.addKeywordsThisTurn(m, ['rush', 'double']); });
       } } },
     { id: 'chain_34', name: '万雷の竜神', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'legend',
+      // 2026-12 工房の調整: この戦闘中に使ったカード1枚につきコスト-1、ダメージは連鎖数×2
       cost: 10, atk: 10, hp: 10, keywords: ['rush'], tags: ['dragon', 'finisher'],
-      text: '10/10。速攻。召喚時、連鎖数と同じダメージを、相手と相手のモンスターすべてに与える',
+      text: '10/10。速攻。この戦闘で使ったカード1枚につきコスト-1。召喚時、連鎖数×2ダメージを相手と相手のモンスターすべてに',
       flavor: '雷鳴の数だけ、神は大きくなる。',
-      effects: { onSummon: async function (ctx) {
-        const n = ctx.chainOf(ctx.me);
+      effects: { costMod: function (ctx) { return -(ctx.me.stats.cardsPlayed || 0); }, onSummon: async function (ctx) {
+        const n = ctx.chainOf(ctx.me) * 2;
         if (n > 0) await Fx.dmgOppAndBoard(n)(ctx);
       } } },
     // ================================================================ 時間（時竜）
@@ -146,9 +170,11 @@
         if (c) await ctx.summon(c, ctx.me);
       } } },
     { id: 'time_34', name: '千年の時竜', type: 'monster', lineage: 'time', role: 'engine', rarity: 'legend',
+      // 2026-12 工房の調整: 手札にある間、自分のターン開始時にコスト-1
       cost: 10, atk: 10, hp: 10, tags: ['dragon'],
-      text: '10/10。召喚時、追加ターンを得る。自分の追加ターン開始時、手札の竜1枚のコストを0にする',
+      text: '10/10。手札にある間、自分のターン開始時にコスト-1。召喚時、追加ターンを得る。常在：自分の追加ターン開始時、手札の竜1枚のコストを0にする',
       effects: {
+        handCostDownPerTurn: 1,
         onSummon: Fx.extraTurn(),
         onExtraTurnStart: async function (ctx) {
           const c = await pickHandDragon(ctx, 'コストを0にする手札の竜を選ぶ', function (x) { return !defOf(x).uncastable; });
@@ -168,11 +194,14 @@
       targets: { kind: 'monster', side: 'ally', count: 1, filter: function (c2, m) { return isDragon(m); }, prompt: '幻影を出す竜を選ぶ' },
       effects: { onPlay: Fx.phantomOfTarget(3) } },
     { id: 'copy_34', name: '千鏡の幻竜', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'legend',
-      cost: 8, atk: 6, hp: 6, keywords: ['double'], tags: ['dragon', 'phantomMaker', 'finisher'],
-      text: '6/6。連撃。召喚時、自分の場の竜すべての幻影を1体ずつ出す',
-      effects: { onSummon: async function (ctx) {
-        const list = myDragons(ctx).slice();
-        for (let i = 0; i < list.length; i++) { const made = await ctx.createPhantom(list[i], ctx.me, { count: 1 }); if (!made.length) break; }
+      // 2026-12 工房の調整: 6/8・速攻・守護（連撃なし）。幻影が出るたびにこのカードの幻影を出す（幻影も同じ効果を持つので、上限30体まで連なる）
+      cost: 8, atk: 6, hp: 8, keywords: ['rush', 'guard'], tags: ['dragon', 'phantomMaker', 'finisher'],
+      text: '6/8。速攻・守護。常在：自分の場に幻影が出るたび、このモンスターの幻影を1体出す（幻影も同じ効果を持つ）',
+      effects: { onPhantomCreated: async function (ctx, ev) {
+        if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
+        const p = ctx.game.players[ctx.card.owner];
+        if (p.phantoms.length >= G.Engine.Game.PHANTOM_CAP) return;
+        await ctx.createPhantom(ctx.card, p, { count: 1 });
       } } },
     // ================================================================ 終焉（骨竜・封印の竜）
     { id: 'doom_33', name: '骨竜の幼体', type: 'monster', lineage: 'doom', role: 'fuel', rarity: 'common',
@@ -209,30 +238,42 @@
       } },
     // ================================================================ 汎用
     { id: 'gen_44', name: '竜狩りの大弩', type: 'spell', lineage: 'generic', role: 'disrupt', rarity: 'rare',
+      // 2026-12 除去の調整（工房）: 竜に限らず相手のモンスター1体を破壊し、相手に3（竜だったらさらに5）
       cost: 3, tags: ['disrupt'],
-      text: '竜1体を破壊する',
-      targets: { kind: 'monster', side: 'any', count: 1, filter: function (c2, m) { return isDragon(m); }, prompt: '破壊する竜を選ぶ' },
-      effects: { onPlay: Fx.destroyTarget() } },
+      text: '相手のモンスター1体を破壊する。その後、相手に3ダメージ。破壊したのが竜なら、さらに5ダメージ',
+      flavor: '増えすぎた竜は狩るしかない',
+      targets: { kind: 'monster', side: 'enemy', count: 1, prompt: '破壊する相手のモンスターを選ぶ' },
+      effects: { onPlay: async function (ctx) {
+        const t = ctx.targets[0];
+        if (!t || t.uid === undefined || !ctx.game.isInPlay(t)) return;
+        const dragon = isDragon(t);
+        await ctx.destroy(t, { source: ctx.card });
+        if (ctx.game.winner === null) await ctx.damage(ctx.opp, dragon ? 8 : 3);
+      } } },
     { id: 'gen_45', name: '竜の盟約', type: 'crest', lineage: 'generic', role: 'disrupt', rarity: 'rare',
       cost: 2, text: '自分の竜は加護を持つ',
       effects: { grants: [{ key: 'dragonWard', value: true }] } },
 
     // ================================================================ 禁忌の竜（6）
     taboo({ id: 'accel_39', name: '禁忌の劫火竜', lineage: 'accel', linName: '加速', atk: 15, hp: 15, keywords: ['rush', 'pierce'],
-      text: '15/15。速攻・貫通。召喚時、マナを最大値まで回復する。その後、このターンに得たマナと同じダメージを相手に与える',
+      // 2026-12 工房の調整: 召喚時、最大マナを禁忌召喚で破壊したモンスターのコストの合計だけ増やす
+      text: '15/15。速攻・貫通。召喚時、最大マナ+破壊した2体のコスト。マナを全回復し、今ターン得たマナ分のダメージ',
       flavor: '世界の終わりは、まず空を焼く。',
       effects: { onSummon: async function (ctx) {
+        const sac = (ctx.card.flags && ctx.card.flags.tabooSacCost) || 0;
+        if (sac > 0) ctx.gainMaxMana(sac);
         const d = ctx.me.maxMana - ctx.me.mana;
         if (d > 0) await ctx.gainMana(d);
         const n = ctx.me.manaGainedThisTurn;
         if (n > 0 && ctx.game.winner === null) await ctx.damage(ctx.opp, n);
       } } }),
     taboo({ id: 'cycle_34', name: '禁忌の万巻竜', lineage: 'cycle', linName: '循環', atk: 12, hp: 12,
-      text: '12/12。召喚時、カードを5枚引く。その後、自分の手札の枚数×3ダメージを相手に与える',
+      // 2026-12 工房の調整: 手札の枚数×5ダメージ、常在：自分の手札のカードのコスト-1
+      text: '12/12。召喚時、5枚引き、手札の枚数×5ダメージを相手に与える。常在：自分の手札のコスト-1',
       flavor: '読まれなかった頁から、竜は生まれる。',
-      effects: { onSummon: async function (ctx) {
+      effects: { grants: [{ key: 'costDelta', value: -1 }], onSummon: async function (ctx) {
         await ctx.draw(5);
-        const n = ctx.me.hand.length * 3;
+        const n = ctx.me.hand.length * 5;
         if (ctx.game.winner === null && n > 0) await ctx.damage(ctx.opp, n);
       } } }),
     taboo({ id: 'chain_35', name: '禁忌の天雷竜', lineage: 'chain', linName: '連鎖', atk: 10, hp: 10, keywords: ['rush', 'double'],

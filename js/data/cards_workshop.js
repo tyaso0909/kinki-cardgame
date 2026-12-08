@@ -57,7 +57,8 @@
       text: '2/1。このカードが墓地に送られた時、マナ+2',
       effects: { onSelfToGrave: function (ctx) { return ctx.gainMana(2, ctx.owner); } } },
     { id: 'accel_42', name: '瞬足の豪槍エール', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'rare',
-      cost: 5, atk: 6, hp: 4, keywords: ['rush', 'pierce'], tags: ['finisher'],
+      // 2026-12 除去の調整（工房）: コスト5→4
+      cost: 4, atk: 6, hp: 4, keywords: ['rush', 'pierce'], tags: ['finisher'],
       text: '6/4。速攻・貫通。破壊時、相手のモンスター1体を選んで破壊する',
       effects: { onDeath: async function (ctx) {
         if (!ctx.monstersOf(ctx.opp).length) return;
@@ -117,21 +118,32 @@
       effects: { onSelfToGrave: function (ctx) { return ctx.draw(1, ctx.owner); } } },
     { id: 'cycle_39', name: '深海の語り部', type: 'monster', lineage: 'cycle', role: 'disrupt', rarity: 'rare',
       cost: 3, atk: 2, hp: 4,
-      text: '2/4。常在：自分がカードを引くたび、相手のモンスター1体（ランダム）に1ダメージを与える（1ターンに5回まで）',
+      // 2026-12 工房の調整: 1→2ダメージ
+      // 2026-12 除去の調整（工房）: 1ターン5回の上限をなくす
+      text: '2/4。常在：自分がカードを引くたび、相手のモンスター1体（ランダム）に2ダメージを与える',
       effects: { onDraw: async function (ctx) {
         const g = ctx.game;
         const list = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
-        if (!list.length || !bump(ctx, 'teller', 5)) return;
-        await ctx.damage(ctx.rng.pick(list), 1);
+        if (!list.length) return;
+        await ctx.damage(ctx.rng.pick(list), 2);
       } } },
     { id: 'cycle_40', name: '書庫番の大梟', type: 'monster', lineage: 'cycle', role: 'engine', rarity: 'rare',
-      cost: 4, atk: 2, hp: 4,
-      text: '2/4。常在：自分の手札のカードが墓地に送られるたび、カードを1枚引く（1ターンに3回まで）',
-      effects: { onCardToGrave: async function (ctx, ev) {
-        if (ev.from !== 'hand' || ev.who !== ctx.card.owner) return;
-        if (!bump(ctx, 'owl', 3)) return;
-        await ctx.draw(1, ctx.card.owner);
-      } } },
+      // 2026-12 工房の調整: 守護。手札から墓地に送られたら場に出る。召喚時、墓地の魔法1枚を手札に戻す（引く効果はなくなった）
+      cost: 4, atk: 2, hp: 4, keywords: ['guard'],
+      text: '2/4。守護。このカードが手札から墓地に送られた時、このカードを場に出す。召喚時、自分の墓地の魔法1枚を手札に戻す',
+      effects: {
+        onSelfToGrave: async function (ctx, ev) {
+          if (ev.from !== 'hand') return;
+          await ctx.reviveFromGrave(ctx.card, ctx.owner);
+        },
+        onSummon: async function (ctx) {
+          const cands = ctx.me.grave.filter(function (c) { return defOf(c).type === 'spell'; });
+          if (!cands.length) { ctx.log('墓地に魔法がない'); return; }
+          const picked = await ctx.pick({ kind: 'graveCard', side: 'ally', count: 1, filter: function (c2, c) { return cands.indexOf(c) >= 0; }, prompt: '手札に戻す魔法を選ぶ', aiHint: 'gain' });
+          const c = picked[0] || cands[0];
+          if (c && c.zone === 'grave') await ctx.addToHand(c, ctx.me);
+        }
+      } },
     { id: 'cycle_41', name: '守護竜アーケン', type: 'monster', lineage: 'cycle', role: 'engine', rarity: 'rare',
       cost: 5, atk: 3, hp: 5, keywords: ['guard'], tags: ['dragon'],
       text: '3/5。守護。召喚時、手札のコスト5以下の竜1体を、コストを払わずに場に出す。常在：自分の場の竜は守護を持つ',
@@ -146,10 +158,11 @@
         }
       } },
     { id: 'cycle_42', name: '深海の書王', type: 'monster', lineage: 'cycle', role: 'finisher', rarity: 'legend',
+      // 2026-12 工房の調整: 召喚時3枚引く、引くたび3ダメージ
       cost: 6, atk: 5, hp: 7, tags: ['finisher'],
-      text: '5/7。常在：自分がカードを引くたび、相手に2ダメージを与える',
+      text: '5/7。召喚時、カードを3枚引く。常在：自分がカードを引くたび、相手に3ダメージを与える',
       flavor: '頁をめくる音は、深海では雷鳴に聞こえる。',
-      effects: { onDraw: Fx.dmgOpp(2) } },
+      effects: { onSummon: Fx.draw(3), onDraw: Fx.dmgOpp(3) } },
 
     // ================================================================ 複製
     { id: 'copy_36', name: '影送り', type: 'spell', lineage: 'copy', role: 'fuel', rarity: 'common',
@@ -166,7 +179,7 @@
         }
       } },
     { id: 'copy_37', name: '破壊錬金術', type: 'spell', lineage: 'copy', role: 'disrupt', rarity: 'common',
-      cost: 1, targets: Fx.T.enemyMonster,
+      cost: 2, targets: Fx.T.enemyMonster, // 2026-12 除去の調整（工房）: コスト1→2
       text: '相手のモンスター1体を破壊し、そのモンスターの幻影を自分の場に出す（強化もそのまま写す）',
       effects: { onPlay: async function (ctx) {
         const t = ctx.targets[0];
@@ -271,10 +284,11 @@
         if (n > 0 && ctx.game.isInPlay(ctx.card)) await ctx.buff(ctx.card, { atk: n, hp: n });
       } } },
     { id: 'chain_42', name: '鎖竜ボルト', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'rare',
-      cost: 7, atk: 9, hp: 9, keywords: ['ward'], tags: ['dragon', 'finisher'],
-      text: '9/9。加護。このカードのコストは連鎖数だけ下がる。常在：自分がカードを使うたび、相手に1ダメージを与える',
+      // 2026-12 工房の調整: 連撃を追加、軽減は「この戦闘中に使ったカード1枚につき-1」、使うたび3ダメージ
+      cost: 7, atk: 9, hp: 9, keywords: ['ward', 'double'], tags: ['dragon', 'finisher'],
+      text: '9/9。加護・連撃。この戦闘中に自分が使ったカード1枚につき、このカードのコスト-1。常在：自分がカードを使うたび、相手に3ダメージを与える',
       flavor: '何人も私を縛ることはできない',
-      effects: { costMod: function (ctx) { return -ctx.chainOf(ctx.me); }, onCardPlayed: Fx.dmgOpp(1) } },
+      effects: { costMod: function (ctx) { return -(ctx.me.stats.cardsPlayed || 0); }, onCardPlayed: Fx.dmgOpp(3) } },
 
     // ================================================================ 時間
     { id: 'time_36', name: '投資の指南書', type: 'spell', lineage: 'time', role: 'engine', rarity: 'rare',
@@ -283,11 +297,12 @@
       effects: { onTimed: function (ctx) { ctx.gainMaxMana(5); } } },
     { id: 'time_37', name: '未来への契約', type: 'spell', lineage: 'time', role: 'disrupt', rarity: 'common',
       cost: 2, timed: 2,
-      text: '時限2：相手のモンスター1体を選んで破壊する（選ぶのは時限が切れたとき）',
+      // 2026-12 除去の調整（工房）: 1体 → 2体
+      text: '時限2：相手のモンスター2体を選んで破壊する（選ぶのは時限が切れたとき）',
       effects: { onTimed: async function (ctx) {
         if (!ctx.monstersOf(ctx.opp).length) { ctx.log('破壊できる相手のモンスターがいない'); return; }
-        const picked = await ctx.pick({ kind: 'monster', side: 'enemy', count: 1, prompt: '破壊する相手のモンスターを選ぶ' });
-        if (picked[0]) await ctx.destroy(picked[0], { source: ctx.card });
+        const picked = await ctx.pick({ kind: 'monster', side: 'enemy', count: 2, upTo: true, prompt: '破壊する相手のモンスターを2体選ぶ' });
+        for (let i = 0; i < picked.length && ctx.game.winner === null; i++) if (ctx.game.isInPlay(picked[i])) await ctx.destroy(picked[i], { source: ctx.card });
       } } },
     { id: 'time_38', name: '時をかける女戦士', type: 'monster', lineage: 'time', role: 'finisher', rarity: 'rare',
       cost: 3, atk: 3, hp: 1, keywords: ['rush'], tags: ['finisher'],
@@ -316,12 +331,22 @@
       text: '3/3。守護。召喚時、マナ+4',
       effects: { onSummon: Fx.gainMana(4) } },
     { id: 'time_42', name: '年老いた大魔導士', type: 'monster', lineage: 'time', role: 'finisher', rarity: 'legend',
-      cost: 7, atk: 3, hp: 5, tags: ['finisher'],
-      text: '3/5。召喚時、「時限1：相手に5ダメージ。その後、同じ時限をもう一度置く」を置く。常在：自分の時限カードは、発動するとき2回発動する',
+      // 2026-12 工房の調整: 5/7、時限のダメージ5→10、2回発動をやめ「時限が発動するたび相手のモンスター1体（ランダム）に5ダメージ」に
+      cost: 7, atk: 5, hp: 7, tags: ['finisher'],
+      text: '5/7。召喚時、「時限1：相手に10ダメージ。その後、同じ時限をもう一度置く」を置く。常在：自分の時限カードが発動するたび、相手のモンスター1体（ランダム）に5ダメージ',
       flavor: '耐えてみせるのだぞ',
       effects: {
-        grants: [{ key: 'timedMultiplier', value: 2 }],
-        onSummon: function (ctx) { return placeMageSpell(ctx, ctx.me); }
+        onSummon: function (ctx) { return placeMageSpell(ctx, ctx.me); },
+        onTimedFired: async function (ctx, ev) {
+          if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
+          const g = ctx.game, me = ctx.card.owner;
+          const times = ev.times || 1;
+          for (let t = 0; t < times && g.winner === null; t++) {
+            const list = ctx.monstersOf(g.players[1 - me]).filter(function (m) { return !g.isWardedFrom(m, me); });
+            if (!list.length) return;
+            await ctx.damage(ctx.rng.pick(list), 5);
+          }
+        }
       } },
 
     // ================================================================ 終焉
@@ -369,8 +394,9 @@
         }
       } } },
     { id: 'doom_42', name: 'スケルトンキング', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'legend',
-      cost: 7, atk: 5, hp: 5, keywords: ['charge'], tags: ['finisher'], related: [SKELETON],
-      text: '5/5。突進。召喚時、場が埋まるまで「墓場の骸骨兵」の朧を出す。常在：自分のモンスターは突進を持つ。破壊時、相手に呪詛3',
+      // 2026-12 工房の調整: コスト7→6、8/8、貫通を追加
+      cost: 6, atk: 8, hp: 8, keywords: ['charge', 'pierce'], tags: ['finisher'], related: [SKELETON],
+      text: '8/8。突進・貫通。召喚時、場が埋まるまで「墓場の骸骨兵」の朧を出す。常在：自分のモンスターは突進を持つ。破壊時、相手に呪詛3',
       flavor: '王は止まらぬ',
       effects: {
         grants: [{ key: 'allCharge', value: true }],
@@ -382,12 +408,14 @@
         onDeath: Fx.curse(3)
       } },
     { id: 'doom_43', name: '墓より這い出る屍竜', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'legend',
-      cost: 8, atk: 7, hp: 7, tags: ['dragon', 'finisher'],
-      text: '7/7。このカードが手札か山札から墓地に送られた時、このカードを場に出す',
+      // 2026-12 工房の調整: 10/8・速攻、自分の効果で場に出たら同名の朧を1枚手札に加える
+      cost: 8, atk: 10, hp: 8, keywords: ['rush'], tags: ['dragon', 'finisher'],
+      text: '10/8。速攻。このカードが手札か山札から墓地に送られた時、このカードを場に出す。この効果で場に出た時、同名カードの朧を1枚手札に加える',
       flavor: '捨てられた竜ほど、よく這い上がる。',
       effects: { onSelfToGrave: async function (ctx, ev) {
-        if (ev.from !== 'hand' && ev.from !== 'deck') return;
-        await ctx.reviveFromGrave(ctx.card, ctx.owner);
+        if (ev.from !== 'hand' && ev.from !== 'deck' && ev.prevZone !== 'deck') return;
+        const res = await ctx.reviveFromGrave(ctx.card, ctx.owner);
+        if (res && ctx.game.winner === null) await ctx.createOboro(ctx.card.defId, ctx.owner, 'hand');
       } } },
 
     // ================================================================ 汎用
@@ -406,9 +434,9 @@
     // ================================================================ hidden helper
     { id: MAGE_SPELL, name: '大魔導士の時限魔法', type: 'spell', lineage: 'time', role: 'finisher', rarity: 'legend',
       cost: 0, timed: 1, oboroOnly: true,
-      text: '時限1：相手に5ダメージを与える。その後、同じ時限をもう一度置く',
+      text: '時限1：相手に10ダメージを与える。その後、同じ時限をもう一度置く',
       effects: { onTimed: async function (ctx) {
-        await ctx.damage(ctx.opp, 5);
+        await ctx.damage(ctx.opp, 10);
         if (ctx.game.winner === null) await placeMageSpell(ctx, ctx.owner);
       } } }
   ];

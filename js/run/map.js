@@ -9,17 +9,21 @@
   //   G.RunMap.validate(map) → { ok, errors }  (every node reachable from row 0, every node reaches boss)
   //   G.RunMap.BOSS_CANDIDATES — SPEC ボスの出現
   // ---------------------------------------------------------------
-  const ROWS = 7;          // rows 0..6 before the boss row
+  // 2026-11-19: 7 → 12 rows per act (案B: 12段＋ボス＝13マス, Slay the Spire is 15+1, Monster Train/Wildfrost ~25-30 per run).
+  const ROWS = 12;         // rows 0..11 before the boss row
+  const MID_REST_ROW = 6;  // a fixed row of rest sites in the middle of the act (Slay the Spire's mid-act rest/treasure floor)
   const WIDTH = 4;         // column slots
   const BOSS_CANDIDATES = { 1: ['boss_loop_artisan', 'boss_collector'], 2: ['boss_storm_magus', 'boss_time_thief'], 3: ['boss_mirror_lord'] };
   const TYPE_LABEL = { battle: '通常戦', elite: 'エリート', shop: 'ショップ', event: 'イベント', rest: '休憩', boss: 'ボス' };
 
   function weightedType(rng, row, counts, wantElite) {
-    // row 0 = battle (fixed), last row = rest (fixed). Rows 1..5 draw from weights.
-    const w = { battle: 46, event: 22, shop: 10, elite: row >= 2 ? 12 : 0, rest: row >= 3 ? 10 : 0 };
-    if (counts.shop >= 2) w.shop = 2;
-    if (counts.elite >= (wantElite + 1)) w.elite = 1;
-    if (counts.rest >= 2) w.rest = 1;
+    // row 0 = battle, MID_REST_ROW and the last row = rest (fixed). The other rows draw from weights.
+    const w = { battle: 46, event: 22, shop: 10, elite: row >= 3 ? 12 : 0, rest: row >= 3 ? 8 : 0 };
+    if (counts.shop >= 3) w.shop = 2;
+    if (counts.elite >= (wantElite + 2)) w.elite = 1;
+    if ((counts.rest - (counts.fixedRest || 0)) >= 2) w.rest = 1;
+    // no random rest right next to a fixed rest row
+    if (Math.abs(row - MID_REST_ROW) === 1 || row === ROWS - 2) w.rest = 0;
     let total = 0; Object.keys(w).forEach(function (k) { total += w[k]; });
     let r = rng.next() * total;
     const keys = Object.keys(w);
@@ -50,7 +54,7 @@
     opts = opts || {};
     const act = opts.act || 1;
     const rng = opts.rng || new G.RNG(opts.seed != null ? opts.seed : 1);
-    const wantElite = 1 + (opts.eliteExtra || 0);
+    const wantElite = 2 + (opts.eliteExtra || 0); // a longer act: at least 2 elites on the map (+ depth's eliteExtra)
     const nodes = {}, rows = [];
     let nid = 0;
     const counts = { battle: 0, elite: 0, shop: 0, event: 0, rest: 0 };
@@ -63,17 +67,19 @@
     for (let r = 0; r < ROWS; r++) {
       const n = 2 + rng.int(3); // 2..4
       const cols = pickColumns(rng, n);
+      const fixedRest = r === ROWS - 1 || r === MID_REST_ROW;
       const row = cols.map(function (c) {
-        const type = r === 0 ? 'battle' : r === ROWS - 1 ? 'rest' : weightedType(rng, r, counts, wantElite);
+        const type = r === 0 ? 'battle' : fixedRest ? 'rest' : weightedType(rng, r, counts, wantElite);
+        if (fixedRest) counts.fixedRest = (counts.fixedRest || 0) + 1;
         return mk(r, c, type);
       });
       rows.push(row);
     }
-    // Guarantees: at least one shop and `wantElite` elites per act (convert battle nodes in rows 1..5).
+    // Guarantees: at least one shop and `wantElite` elites per act (convert battle nodes in rows 1..ROWS-2; elites from row 3).
     function convertSome(type, need) {
       let have = counts[type] || 0;
       const cands = [];
-      for (let r = 1; r < ROWS - 1; r++) rows[r].forEach(function (nd) { if (nd.type === 'battle' && (type !== 'elite' || r >= 2)) cands.push(nd); });
+      for (let r = 1; r < ROWS - 1; r++) rows[r].forEach(function (nd) { if (nd.type === 'battle' && (type !== 'elite' || r >= 3)) cands.push(nd); });
       rng.shuffle(cands);
       while (have < need && cands.length) { const nd = cands.pop(); counts.battle--; nd.type = type; counts[type] = ++have; }
     }
@@ -133,6 +139,7 @@
     ids.forEach(function (id) { nodes[id].next.forEach(function (n) { if (nodes[n] && nodes[n].row !== nodes[id].row + 1) errors.push('edge skips rows ' + id + '→' + n); }); });
     if (!map.rows[0].every(function (id) { return nodes[id].type === 'battle'; })) errors.push('row 0 must be battles');
     if (!map.rows[map.rows.length - 2].every(function (id) { return nodes[id].type === 'rest'; })) errors.push('row before boss must be rests');
+    if (map.rows.length > MID_REST_ROW + 2 && !map.rows[MID_REST_ROW].every(function (id) { return nodes[id].type === 'rest'; })) errors.push('middle row must be rests');
     if (nodes[map.bossId].type !== 'boss') errors.push('boss node type');
     return { ok: errors.length === 0, errors: errors };
   }
@@ -143,5 +150,5 @@
     return out;
   }
 
-  G.RunMap = { generate: generate, validate: validate, counts: counts, ROWS: ROWS, WIDTH: WIDTH, BOSS_CANDIDATES: BOSS_CANDIDATES, TYPE_LABEL: TYPE_LABEL };
+  G.RunMap = { generate: generate, validate: validate, counts: counts, ROWS: ROWS, MID_REST_ROW: MID_REST_ROW, WIDTH: WIDTH, BOSS_CANDIDATES: BOSS_CANDIDATES, TYPE_LABEL: TYPE_LABEL };
 })(globalThis.G = globalThis.G || {});

@@ -196,13 +196,21 @@
         }
       } },
     // 15
+    // 2026-12 工房の調整: 召喚時、山札から時限カード1枚をコストを払わずに使う。常在：自分のターン終了時、自分の時限カードすべてのカウントを10進める
     { id: 'time_15', name: '刻を統べる竜', type: 'monster', lineage: 'time', role: 'finisher', rarity: 'rare', cost: 7, atk: 6, hp: 6, tags: ['dragon', 'finisher'],
-      text: '6/6。召喚時、自分の時限カードをすべて、カウントに関係なく今すぐ発動する',
+      text: '6/6。召喚時、山札から時限カード1枚を探し、コストを払わずに使う。常在：自分のターン終了時、自分の時限カードすべてのカウントを10進める',
       effects: {
         onSummon: async function (ctx) {
+          const cands = ctx.me.deck.filter(function (c) { const d = DB.get(c.defId); return d.timed && d.type === 'spell' && !d.uncastable; });
+          if (!cands.length) { ctx.log('山札に時限カードがない'); return; }
+          const picked = await ctx.pick({ kind: 'deckCard', side: 'ally', count: 1, filter: function (c2, c) { return cands.indexOf(c) >= 0; }, prompt: 'コストを払わずに使う時限カードを選ぶ', aiHint: 'gain' });
+          const c = picked[0] || ctx.rng.pick(cands);
+          if (c.zone === 'deck') { await ctx.cast(c, ctx.me); ctx.shuffleDeck(ctx.me); }
+        },
+        onTurnEnd: async function (ctx, ev) {
+          if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
           const list = ctx.me.timed.slice();
-          if (!list.length) { ctx.log('時限カードがない'); return; }
-          for (let i = 0; i < list.length && ctx.game.winner === null; i++) await ctx.fireTimed(list[i]);
+          if (list.length) await ctx.adjustTimed(list, -10, ctx.me);
         }
       } },
     // 16
@@ -298,7 +306,8 @@
         }
       } },
     // 25
-    { id: 'time_25', name: '止まった世界', type: 'crest', lineage: 'time', role: 'engine', rarity: 'taboo', cost: 8,
+    // 2026-12 除去の調整（工房）: 名前を「止まった世界」→「閉ざされた未来」に
+    { id: 'time_25', name: '閉ざされた未来', type: 'crest', lineage: 'time', role: 'engine', rarity: 'taboo', cost: 8,
       text: '相手のターンが来なくなる。自分のターン開始時、自分のライフを5失う',
       flavor: '時計の針は止まった。心臓はまだ動いている。それが問題だ。',
       effects: {

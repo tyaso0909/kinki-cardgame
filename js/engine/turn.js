@@ -62,7 +62,7 @@
 
   // ---- turn start ------------------------------------------------------------
   Game.prototype.resetTurnCounters = function (p) {
-    p.manaGainedThisTurn = 0; p.drawnThisTurn = 0;
+    p.manaGainedThisTurn = 0; p.manaSpentThisTurn = 0; p.drawnThisTurn = 0;
     p.prevTurnPlayed = p.playedThisTurn; p.playedThisTurn = [];
     p.prevTurnSpells = p.spellsPlayedThisTurn; p.spellsPlayedThisTurn = [];
     p.returnedToHandThisTurn = 0; p.destroyedThisTurn = [];
@@ -109,6 +109,12 @@
     delete p.flags.chainCarried;
     const startChain = this.status(pIdx, 'chainAtTurnStart') || 0;
     if (startChain) await ctx.addChain(startChain, p);
+    // 2026-12: 「手札にある間、自分のターン開始時にコスト-N」(def.effects.handCostDownPerTurn)
+    for (let i = 0; i < p.hand.length; i++) {
+      const hdef = G.CardDB.get(p.hand[i].defId);
+      const down = hdef.effects && hdef.effects.handCostDownPerTurn;
+      if (down) { p.hand[i].costMod = (p.hand[i].costMod || 0) - down; this.addLog(hdef.name + 'のコスト-' + down + '（手札で時を待つ）'); }
+    }
     // reserves set by opponent become active
     await this.activateReserves(pIdx);
     // timed tick
@@ -123,6 +129,7 @@
       let n = this.status(pIdx, 'drawPerTurn');
       if (n === undefined || n === null) n = 1;
       if (p.flags.nextDrawCount !== undefined) { n = p.flags.nextDrawCount; delete p.flags.nextDrawCount; }
+      n += this.status(pIdx, 'drawPerTurnDelta') || 0; // 写本の巨像
       if (n > 0) await ctx.draw(n, p);
     } else this.addLog(p.name + 'は先攻のため最初のターンはカードを引かない');
     if (this.checkWin()) return;
@@ -232,7 +239,17 @@
     for (let i = 0; i < tests.length; i++) {
       try { if (tests[i].test(this, p, opp)) sum += tests[i].weight; } catch (e) { /* defensive: a broken test adds nothing */ }
     }
+    // EnemyDef.forecastFromTurn (ループ職人 = 3): the meter stops at 99 — so no forecast, and no loop — until the enemy
+    // has started that many turns of its own (forecast at the end of its 3rd turn → the loop comes on its 4th at the earliest).
+    if (this.forecastLockLeft(pIdx) > 0) return Math.max(0, Math.min(99, sum));
     return Math.max(0, Math.min(100, sum));
+  };
+  // How many more of its own turns the enemy must start before it may forecast (0 = no lock).
+  Game.prototype.forecastLockLeft = function (pIdx) {
+    const p = this.players[pIdx];
+    const def = p && p.enemyDefId && G.EnemyDB.has(p.enemyDefId) ? G.EnemyDB.get(p.enemyDefId) : null;
+    if (!def || !def.forecastFromTurn) return 0;
+    return Math.max(0, def.forecastFromTurn - (p.turnsTaken || 0));
   };
 
   // AI decides to forecast; engine stores the state and emits events.

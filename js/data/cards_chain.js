@@ -103,13 +103,16 @@
       text: '自分のターン終了時、連鎖数が10以上ならカードを2枚引く',
       effects: { onTurnEnd: Fx.when(Fx.chainAtLeast(10), Fx.draw(2)) } },
     // 14
-    { id: 'chain_14', name: '雷鳴の大鷲', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'rare', cost: 4, atk: 3, hp: 3, keywords: ['rush'],
-      text: '3/3。速攻。常在：自分がカードを使うたび、相手のモンスター1体に1ダメージを与える',
+    // 2026-12 除去の調整（工房）: コスト4→3、召喚時1枚引く、使うたびランダムな相手のモンスター1体に2
+    { id: 'chain_14', name: '雷鳴の大鷲', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'rare', cost: 3, atk: 3, hp: 3, keywords: ['rush'],
+      text: '3/3。速攻。召喚時、カードを1枚引く。常在：自分がカードを使うたび、相手のモンスター1体（ランダム）に2ダメージを与える',
       effects: {
+        onSummon: Fx.draw(1),
         onCardPlayed: async function (ctx) {
-          if (!ctx.monstersOf(ctx.opp).length) return;
-          const picked = await ctx.pick({ kind: 'monster', side: 'enemy', count: 1, prompt: '1ダメージを与える相手のモンスターを選ぶ' });
-          if (picked[0]) await ctx.damage(picked[0], 1);
+          const g = ctx.game;
+          const list = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
+          if (!list.length) return;
+          await ctx.damage(ctx.rng.pick(list), 2);
         }
       } },
     // 15
@@ -173,9 +176,17 @@
         }
       } },
     // 22
-    { id: 'chain_22', name: '雷帝', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'legend', cost: 6, atk: 5, hp: 5, keywords: ['rush'],
-      text: '5/5。速攻。召喚時、連鎖数×2ダメージを、相手と相手のすべてのモンスターに与える', tags: ['finisher'],
-      effects: { onSummon: Fx.dmgOppAndBoard(Fx.chain(2)) } },
+    // 2026-12 工房の調整: 6/6。召喚時、連鎖数3につきマナ1回復。常在：自分のターン終了時、連鎖数×3ダメージを相手と相手のモンスターすべてに
+    { id: 'chain_22', name: '雷帝', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'legend', cost: 6, atk: 6, hp: 6, keywords: ['rush'],
+      text: '6/6。速攻。召喚時、連鎖数3につきマナを1回復する。常在：自分のターン終了時、連鎖数×3ダメージを、相手と相手のすべてのモンスターに与える', tags: ['finisher'],
+      effects: {
+        onSummon: async function (ctx) { const n = Math.floor(ctx.chainOf(ctx.me) / 3); if (n > 0) await ctx.gainMana(n); },
+        onTurnEnd: async function (ctx, ev) {
+          if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
+          const n = ctx.chainOf(ctx.me) * 3;
+          if (n > 0) await Fx.dmgOppAndBoard(n)(ctx);
+        }
+      } },
     // 23
     { id: 'chain_23', name: '終わらぬ雷雲', type: 'crest', lineage: 'chain', role: 'engine', rarity: 'legend', cost: 4,
       text: '自分のターン中、カードを使うたびに「マナ+1」か「カードを1枚引く」を選ぶ', tags: ['loopPart'],

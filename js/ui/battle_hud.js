@@ -96,6 +96,12 @@
     if (p.reserves.length) out.push(chip('reserve', null, '予約', p.reserves.length, view, 'reserves:' + pIdx));
     // 時間泥棒の発狂「時間の窃盗」: SPEC — 奪われるまでの残りターン数は画面に表示する (QA)
     if (p.flags && p.flags.enraged && p.flags.turnsUntilTheft != null) out.push(chip('curse hot', null, '窃盗まで', p.flags.turnsUntilTheft, view, 'theft:' + pIdx));
+    // ループ職人: turns left before the boss may forecast (EnemyDef.forecastFromTurn)
+    const lockLeft = typeof game.forecastLockLeft === 'function' ? game.forecastLockLeft(pIdx) : 0;
+    if (lockLeft > 0) {
+      const edef = p.enemyDefId && G.EnemyDB.has(p.enemyDefId) ? G.EnemyDB.get(p.enemyDefId) : null;
+      out.push(chip('curse', null, (edef && edef.forecastLockLabel) || '予告まで', lockLeft, view, 'forecastLock:' + pIdx));
+    }
     const wrap = h('div', { class: 'bt-zones', 'data-p': String(pIdx) }, out);
     if (!out.length) wrap.classList.add('empty');
     return wrap;

@@ -48,7 +48,8 @@
     // 4
     {
       id: 'cycle_04', name: '写本の精霊', type: 'monster', lineage: 'cycle', role: 'fuel', rarity: 'common',
-      cost: 0, atk: 0, hp: 1, text: '0/1。召喚時、山札の上3枚を見て、好きな順番で戻す',
+      // 2026-12 工房の調整: 0/1 → 1/1
+      cost: 0, atk: 1, hp: 1, text: '1/1。召喚時、山札の上3枚を見て、好きな順番で戻す',
       effects: {
         onSummon: async function (ctx) {
           const top = ctx.lookTop(3, ctx.me);
@@ -99,7 +100,10 @@
           const picked = await ctx.pick({ kind: 'deckCard', side: 'ally', count: 1, filter: function (c2, c) { return top.indexOf(c) >= 0; }, prompt: '手札に加えるカードを選ぶ' });
           const keep = picked[0] || top[0];
           await ctx.addToHand(keep, ctx.me);
-          for (let i = 0; i < top.length; i++) if (top[i] !== keep) await ctx.toGrave(top[i], { reason: 'mill' });
+          // 2026-12: 先にまとめて山札から抜いてから墓地へ（流転の水竜などが途中で引いても、見たカードを引かない）
+          const rest = top.filter(function (c) { return c !== keep && c.zone === 'deck'; });
+          rest.forEach(function (c) { ctx.game.removeFromZone(c); c.zone = 'limbo'; c.prevZone = 'deck'; });
+          for (let i = 0; i < rest.length; i++) await ctx.toGrave(rest[i], { reason: 'mill' });
           ctx.log('残り' + (top.length - 1) + '枚を墓地に送った');
         }
       }
@@ -114,9 +118,19 @@
     // 10
     {
       id: 'cycle_10', name: '忘却の波', type: 'spell', lineage: 'cycle', role: 'disrupt', rarity: 'common',
-      cost: 2, reserve: true, text: '相手の次のターン開始時、相手は手札を2枚選んで山札の一番下に戻す',
+      // 2026-12 除去の調整（工房）: 使ったとき、相手のモンスター1体を手札に戻す
+      cost: 2, reserve: true, text: '相手のモンスター1体を手札に戻す。相手の次のターン開始時、相手は手札を2枚選んで山札の一番下に戻す',
       tags: ['disrupt'],
-      effects: {},
+      effects: {
+        onCast: async function (ctx) {
+          const g = ctx.game;
+          const list = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
+          if (!list.length) { ctx.log('手札に戻せる相手のモンスターがいない'); return; }
+          const picked = await ctx.pick({ kind: 'monster', side: 'enemy', count: 1, prompt: '手札に戻す相手のモンスターを選ぶ' });
+          const t = picked[0] || list[0];
+          if (t && g.isInPlay(t)) await ctx.returnToHand(t);
+        }
+      },
       reserveHooks: {
         onActivate: async function (ctx, ev) {
           const victim = ctx.game.players[ev.who];
@@ -146,9 +160,9 @@
     // 12
     {
       id: 'cycle_12', name: '言霊の洪水', type: 'spell', lineage: 'cycle', role: 'finisher', rarity: 'common',
-      cost: 0, text: 'このターンに自分が引いたカードの枚数×2ダメージを与える',
+      cost: 0, text: '相手のモンスター1体か相手に、このターンに自分が引いたカードの枚数×2ダメージを与える', // 2026-12 除去の調整（工房）: モンスターにも撃てる
       tags: ['finisher'],
-      effects: { onPlay: Fx.dmgOpp(Fx.drawnThisTurn(2)) }
+      effects: { onPlay: Fx.dmgMonsterOrFace(Fx.drawnThisTurn(2)) }
     },
     // 13
     {
@@ -167,9 +181,17 @@
     // 15
     {
       id: 'cycle_15', name: '流転の水竜', type: 'monster', lineage: 'cycle', role: 'engine', rarity: 'rare',
-      cost: 6, atk: 4, hp: 6, text: '4/6。召喚時、墓地のモンスター1体を場に出す',
+      // 2026-12 工房の調整: 6/7。召喚時2枚引く。自分のカードが墓地に行くたび1枚引く（使い終わった魔法も数える・上限なし）
+      cost: 6, atk: 6, hp: 7, text: '6/7。召喚時、カードを2枚引く。常在：自分のカードが墓地に送られるたび、カードを1枚引く（使い終わった魔法も数える）',
       tags: ['dragon'],
-      effects: { onSummon: Fx.reviveFromGrave(null, '場に出すモンスターを選ぶ') }
+      flavor: 'いつ逆流するか、それはわからない',
+      effects: {
+        onSummon: Fx.draw(2),
+        onCardToGrave: async function (ctx, ev) {
+          if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
+          await ctx.draw(1, ctx.card.owner);
+        }
+      }
     },
     // 16
     {
@@ -204,12 +226,13 @@
     // 20
     {
       id: 'cycle_20', name: '逆巻く大海嘯', type: 'spell', lineage: 'cycle', role: 'finisher', rarity: 'rare',
-      cost: 4, text: '自分の墓地のカード1枚につき1ダメージを与える。その後、墓地のカードをすべて山札に戻してシャッフルする',
+      // 2026-12 除去の調整（工房）: 相手のモンスターすべてと相手に、墓地1枚につき2
+      cost: 4, text: '相手と相手のモンスターすべてに、自分の墓地のカード1枚につき2ダメージを与える。その後、墓地のカードをすべて山札に戻してシャッフルする',
       tags: ['finisher'],
       effects: {
         onPlay: async function (ctx) {
-          const n = ctx.me.grave.length;
-          if (n > 0) await ctx.damage(ctx.opp, n);
+          const n = ctx.me.grave.length * 2;
+          if (n > 0) await Fx.dmgOppAndBoard(n)(ctx);
           ctx.shuffleGraveIntoDeck(ctx.me);
         }
       }
@@ -217,7 +240,8 @@
     // 21
     {
       id: 'cycle_21', name: '永劫の書', type: 'crest', lineage: 'cycle', role: 'engine', rarity: 'legend',
-      cost: 4, text: '自分が使った魔法は、墓地に送られる代わりに手札に戻る',
+      // 2026-12 工房の調整: コスト4→5
+      cost: 5, text: '自分が使った魔法は、墓地に送られる代わりに手札に戻る',
       flavor: '最後の頁をめくると、最初の頁だった。',
       tags: ['loopPart'],
       effects: { grants: [{ key: 'spellsReturnToHand', value: true }] }
@@ -225,16 +249,43 @@
     // 22
     {
       id: 'cycle_22', name: '時を綴る大賢者', type: 'monster', lineage: 'cycle', role: 'fuel', rarity: 'legend',
-      cost: 5, atk: 3, hp: 3, text: '3/3。召喚時、墓地のカードをすべて山札に戻してシャッフルし、5枚引く',
-      effects: { onSummon: Fx.seq(Fx.shuffleGraveIntoDeck(), Fx.draw(5)) }
+      // 2026-12 除去の調整（工房）: 5/7、カードを引くたびランダムな相手のモンスター1体に2
+      cost: 5, atk: 5, hp: 7, text: '5/7。召喚時、墓地のカードをすべて山札に戻してシャッフルし、5枚引く。常在：自分がカードを引くたび、相手のモンスター1体（ランダム）に2ダメージを与える',
+      effects: {
+        onSummon: Fx.seq(Fx.shuffleGraveIntoDeck(), Fx.draw(5)),
+        onDraw: async function (ctx) {
+          const g = ctx.game;
+          const list = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
+          if (list.length) await ctx.damage(ctx.rng.pick(list), 2);
+        }
+      }
     },
     // 23
     {
       id: 'cycle_23', name: '書喰らいの海魔', type: 'monster', lineage: 'cycle', role: 'finisher', rarity: 'legend',
-      cost: 8, atk: 7, hp: 7, text: '7/7。召喚時、このターンに自分が引いたカードの枚数×2枚、相手の山札の上から墓地に送る',
+      // 2026-12 工房の調整: 9/9・速攻。召喚時、手札をX枚捨て、相手の手札をランダムにX枚捨てさせる。
+      // 常在：自分のターン終了時、お互いの墓地の枚数の合計5枚ごとに相手に10ダメージ
+      cost: 8, atk: 9, hp: 9, keywords: ['rush'],
+      text: '9/9。速攻。召喚時、手札をX枚捨て、相手もランダムにX枚捨てる。常在：ターン終了時、両者の墓地5枚ごとに10ダメージ',
       flavor: '読んだ本は忘れない。食べた本は、もっと忘れない。',
       tags: ['finisher'],
-      effects: { onSummon: Fx.millOpp(Fx.drawnThisTurn(2)) }
+      effects: {
+        onSummon: async function (ctx) {
+          const hand = ctx.me.hand.slice();
+          if (!hand.length) { ctx.log('捨てる手札がない'); return; }
+          const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: hand.length, upTo: true,
+            filter: function (c2, c) { return hand.indexOf(c) >= 0; }, prompt: '捨てるカードを選ぶ（同じ枚数だけ相手も捨てる）' });
+          if (!picked.length) return;
+          await ctx.discard(picked);
+          if (ctx.opp.hand.length && ctx.game.winner === null) await ctx.discard(Math.min(picked.length, ctx.opp.hand.length), ctx.opp);
+        },
+        onTurnEnd: async function (ctx, ev) {
+          if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
+          const g = ctx.game;
+          const n = Math.floor((g.players[0].grave.length + g.players[1].grave.length) / 5);
+          if (n > 0) await ctx.damage(g.players[1 - ctx.card.owner], n * 10);
+        }
+      }
     },
     // 24
     {

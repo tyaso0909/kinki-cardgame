@@ -88,7 +88,7 @@
       finalize = () => chosen.map((k) => k.split('#')[0]);
       const els = list.map((id, i) => {
         const key = id + '#' + i;
-        const el = ui.run.cardPick(id, { residual: !!pick.residual, selectable: true, onClick: () => {
+        const el = ui.run.cardPick(id, { residual: !!pick.residual, selectable: true, detail: true, onClick: () => {
           const at = chosen.indexOf(key);
           if (at >= 0) chosen.splice(at, 1);
           else { if (max === 1) chosen = []; if (chosen.length >= max) return; chosen.push(key); }

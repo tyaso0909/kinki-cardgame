@@ -21,14 +21,18 @@
     handLimitDelta: 'sum', monsterAtkDelta: 'sum', atkPerHandCard: 'sum', curseShrink: 'sum',
     dragonWard: 'or', phantomRush: 'or', timedMultiplier: 'multiply',
     // 2026-11 工房: 守護竜アーケン (dragons have 守護), スケルトンキング (all my monsters have 突進), ライジン (half the chain carries over)
-    dragonGuard: 'or', allCharge: 'or', chainHalfCarry: 'or'
+    dragonGuard: 'or', allCharge: 'or', chainHalfCarry: 'or',
+    // 2026-12 工房の調整: 写本の巨像 (draw +1 at turn start)
+    drawPerTurnDelta: 'sum',
+    // 2026-12 除去の調整: 重力の谷（攻撃するときの攻撃力-N）
+    attackAtkPenalty: 'sum'
   };
   const STATUS_DEFAULT = {
     spellMultiplier: 1, summonMultiplier: 1, allEffectsMultiplier: 1, chainMultiplier: 1, timedTickRate: 1, timedMultiplier: 1,
     cardsPerTurnLimit: Infinity, sameNamePerTurnLimit: Infinity, maxBoard: Game.BOARD_CAP, drawPerTurn: 1,
     phantomAtkBonus: 0, phantomHpBonus: 0, sealWildBonus: 0, damageTakenDelta: 0, maxManaGainDelta: 0, costDelta: 0,
     spellCostDelta: 0, chainAtTurnStart: 0, initialHandDelta: 0,
-    handLimitDelta: 0, monsterAtkDelta: 0, atkPerHandCard: 0, curseShrink: 0
+    handLimitDelta: 0, monsterAtkDelta: 0, atkPerHandCard: 0, curseShrink: 0, drawPerTurnDelta: 0
   };
 
   function combine(mode, a, b) {
@@ -328,7 +332,7 @@
 
   // Stat changes that aren't buffs on the card itself (2026-11 additions):
   //   def.effects.dynamicStats(game, inst) → {atk, hp}   (マナの巨人: X = max mana)
-  //   statuses monsterAtkDelta (重力の谷), atkPerHandCard (知識は力), curseShrink (呪詛の重み: -1/-1 per 5 curse)
+  //   statuses monsterAtkDelta (重力の谷), atkPerHandCard (知識は力), curseShrink (呪詛の重み: -1/-1 per 3 curse)
   Game.prototype.statAura = function (inst) {
     let a = 0, h = 0;
     const def = G.CardDB.tryGet(inst.defId);
@@ -342,7 +346,7 @@
       const per = this.status(o, 'atkPerHandCard') || 0;
       if (per) a += per * this.players[o].hand.length;
       const shrink = this.status(o, 'curseShrink') || 0;
-      if (shrink) { const n = Math.floor((this.players[o].curse || 0) / 5) * shrink; a -= n; h -= n; }
+      if (shrink) { const n = Math.floor((this.players[o].curse || 0) / 3) * shrink; a -= n; h -= n; } // 2026-12: 5 → 3
     }
     return { atk: a, hp: h };
   };

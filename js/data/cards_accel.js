@@ -133,9 +133,9 @@
     // 9
     {
       id: 'accel_09', name: '焦熱解放', type: 'spell', lineage: 'accel', role: 'finisher', rarity: 'common',
-      cost: 'X', text: 'Xダメージを与える',
+      cost: 'X', text: '相手のモンスター1体か相手にXダメージを与える', // 2026-12 除去の調整（工房）: モンスターにも撃てる
       tags: ['finisher'],
-      effects: { onPlay: Fx.dmgOpp(Fx.xValue()) }
+      effects: { onPlay: Fx.dmgMonsterOrFace(Fx.xValue()) }
     },
     // 10
     {
@@ -148,7 +148,7 @@
     // 11
     {
       id: 'accel_11', name: 'マナ封鎖', type: 'spell', lineage: 'accel', role: 'disrupt', rarity: 'common',
-      cost: 2, reserve: true, text: '相手の次のターン中、相手が得るマナは半分になる',
+      cost: 0, reserve: true, text: '相手の次のターン中、相手が得るマナは半分になる', // 2026-12 除去の調整（工房）: コスト2→0
       tags: ['disrupt'],
       effects: {},
       reserveHooks: { grants: [{ key: 'manaGainHalved', value: true }] }
@@ -179,10 +179,18 @@
     // 14
     {
       id: 'accel_14', name: '火喰い竜', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'rare',
-      cost: 7, atk: 5, hp: 5, keywords: ['rush'],
-      text: '5/5。速攻。このターンに得たマナ1につき、このカードのコスト-1',
+      // 2026-12 工房の調整: 7/7・吸命。召喚時、軽くなったコストの2倍のダメージ
+      cost: 7, atk: 7, hp: 7, keywords: ['rush', 'lifesteal'],
+      text: '7/7。速攻・吸命。このターンに得たマナ1につき、このカードのコスト-1。召喚時、軽くなったコストの2倍のダメージを相手に与える',
       tags: ['dragon', 'finisher'],
-      effects: { costMod: function (ctx) { return -ctx.me.manaGainedThisTurn; } }
+      effects: {
+        costMod: function (ctx) { return -ctx.me.manaGainedThisTurn; },
+        onSummon: async function (ctx) {
+          if (typeof ctx.card.paidCost !== 'number') return; // 手札から使ったときだけ
+          const saved = Math.max(0, 7 - ctx.card.paidCost);
+          if (saved > 0) await ctx.damage(ctx.opp, saved * 2);
+        }
+      }
     },
     // 15
     {
@@ -276,11 +284,16 @@
     // 24
     {
       id: 'accel_24', name: '焔帝竜', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'legend',
-      cost: 10, atk: 8, hp: 8, keywords: ['rush'],
-      text: '8/8。速攻。召喚時、このターンに得たマナの合計と同じダメージを相手に与える',
+      // 2026-12 工房の調整: コスト10→12、10/10。この戦闘中に効果で得たマナ5につきコスト-1（ターン開始時のマナは含まない）。
+      // 召喚時、このターンに使ったマナの合計（このカードの分も含む）×2ダメージ
+      cost: 12, atk: 10, hp: 10, keywords: ['rush'],
+      text: '10/10。速攻。この戦闘中に効果で得たマナ5につき、このカードのコスト-1。召喚時、このターンに使ったマナの合計の2倍のダメージを相手に与える',
       flavor: 'あいつが来た日、あそこの雪が一晩で消えた。',
       tags: ['dragon', 'finisher'],
-      effects: { onSummon: Fx.dmgOpp(Fx.manaGained(1)) }
+      effects: {
+        costMod: function (ctx) { return -Math.floor((ctx.me.stats.manaGained || 0) / 5); },
+        onSummon: async function (ctx) { const n = (ctx.me.manaSpentThisTurn || 0) * 2; if (n > 0) await ctx.damage(ctx.opp, n); }
+      }
     },
     // 25
     {

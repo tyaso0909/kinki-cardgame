@@ -306,15 +306,18 @@
     // 23
     {
       id: 'copy_23', name: '万象を映す魔神', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'legend',
+      // 2026-12 工房の調整: ×3 → ×4、その後、自分の場のモンスターの数だけマナを回復する
       cost: 8, atk: 0, hp: 0, keywords: ['rush'],
-      text: '0/0。速攻。召喚時、攻撃力と体力が「自分の場のモンスター（幻影を含む）の数×3」になる',
+      text: '0/0。速攻。召喚時、攻撃と体力が「自分の場のモンスター（幻影を含む）の数×4」になり、その数だけマナを回復する',
       tags: ['finisher'],
       effects: {
-        onSummon: function (ctx) {
-          const n = ctx.monstersOf(ctx.me).length * 3;
+        onSummon: async function (ctx) {
+          const k = ctx.monstersOf(ctx.me).length;
+          const n = k * 4;
           ctx.card.atk = n; ctx.card.hp = n; ctx.card.maxHp = n; ctx.card.damage = 0;
           ctx.log('魔神は' + n + '/' + n + 'になった');
           ctx.emit('buff', { uid: ctx.card.uid, atk: n, hp: n, set: true });
+          if (k > 0) await ctx.gainMana(k);
         }
       }
     },
