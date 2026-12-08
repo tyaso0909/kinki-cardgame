@@ -173,3 +173,19 @@ G.Festival.today() → {id, seed, name, rules:{allCostZero, twoFields, startTabo
   - `ctx.summonOboro(defId, who)` (スケルトンキング・時をかける女戦士); `player.flags.returnAtTurnStart` → summoned as 朧 at that player's next turn start (before onTurnStart).
   - Statuses: `timedMultiplier` (effectTimes 'timed'; 年老いた大魔導士), `dragonGuard`, `allCharge` (keywordsOf), `chainHalfCarry` (endTurn halves the chain and `flags.chainCarried` skips the next reset; ライジン). `attackTargetsFor` now uses `hasKeyword(m,'guard')` so granted 守護 counts.
   - `onTimedFired` ev gains `times` (時告げの鐘撞き deals 2 per firing).
+
+## 2026-11〜12 の調整（作業環境の入れ替えで消えたメモの作り直し）
+
+公開中のゲーム（1796542275-9ecf）からコードを取り戻したあと、テストとこのメモを作り直した。
+
+- **ボスまわり:** 鏡の主の体力 200→175、蒐集者 50→75。ループ職人は `forecastFromTurn: 3`（3ターン目までは危険度が99で止まる）。職人の作業台は「自分の3ターン目の開始時」。奪われた砂時計は使ったあと除外。もう一人の挑戦者は、映したコピー同士で映し合わない（`challengerMirrored`）。
+- **曇った姿見:** お互い、山札が初めて尽きたときに墓地を山札に戻して切り直す（状態 `reshuffleOnEmpty`、`p.flags.reshuffledOnEmpty`）。
+- **工房の既存カードの調整40件:** コメント `// 2026-12 工房の調整:` が目印。仕組みとして `p.stats.manaGained`（効果で得たマナ）、`p.manaSpentThisTurn`、`inst.paidCost`、`def.effects.handCostDownPerTurn`（手札にある間、毎ターン開始時にコスト-1）、状態 `drawPerTurnDelta`、`inst.flags.tabooSacCost` を追加。テストは tests/adjust_2026_12.test.js と各系統のテスト。
+- **除去の調整30件:** コメント `// 2026-12 除去の調整（工房）:` が目印。
+  - 「相手のモンスター1体か相手に」: 焦熱解放・言霊の洪水・群れ火の蜥蜴（`Fx.dmgMonsterOrFace`。選ばなければ相手に。AIはとどめになるときは相手）。
+  - 忘却の波は予約魔法の `effects.onCast` で、使ったときに相手のモンスター1体を手札に戻す。
+  - 重力の谷は攻撃するときだけ、そのターンの終わりまで-2（状態 `attackAtkPenalty`）。呪詛の重みは呪詛3つにつき-1/-1。
+  - 世界の再創造は除外せず、全部を持ち主の山札に戻してシャッフル。5枚引いてマナ+5。最大マナ・ライフ・呪詛はそのまま。
+  - 止まった世界 → 閉ざされた未来（time_25）。
+  - テストは tests/removal_2026_12.test.js。
+- **プレイヤーの最大ライフ:** 40→50（2026-12-08、docs/DEVIATIONS.md）。
