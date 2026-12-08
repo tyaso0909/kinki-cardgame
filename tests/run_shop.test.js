@@ -83,9 +83,9 @@
   test('rest: heal 30% of max life, or remove a card (deck ≥ 20); 砕けた砂時計 forbids healing', () => {
     const st = freshRun(8);
     st.life = 10;
-    let o = G.Run.restOptions(); eq(o.healAmount, 12); eq(o.canHeal, true);
+    let o = G.Run.restOptions(); eq(o.healAmount, 15, '30% of 50'); eq(o.canHeal, true);
     st.phase = 'rest';
-    eq(G.Run.rest('heal'), 'map'); eq(st.life, 22);
+    eq(G.Run.rest('heal'), 'map'); eq(st.life, 25);
     st.phase = 'rest'; const n = st.deck.length;
     G.Run.rest('remove', st.deck[0]); eq(st.deck.length, n - 1);
     st.relics.push('relic_broken_hourglass'); st.life = 5;

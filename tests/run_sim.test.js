@@ -132,7 +132,7 @@
     const fest = { id: 'test', name: 'テスト祭', seed: 99, rules: { allChaosPacks: true, startTaboo: true, allCostZero: true, doubleLife: true } };
     G.Save.clearRun();
     G.Run.startNew({ festival: fest });
-    eq(G.Run.state.maxLife, 80, 'double life');
+    eq(G.Run.state.maxLife, 100, 'double life (50 × 2)');
     eq(G.Run.packOffer().length, 1); eq(G.Run.packOffer()[0], 'chaos');
     ok(G.Run.state.deck.some(function (id) { return G.CardDB.get(id).rarity === 'taboo'; }), 'starts with a taboo');
     for (let i = 0; i < 6; i++) G.Run.openChosenPack('chaos');

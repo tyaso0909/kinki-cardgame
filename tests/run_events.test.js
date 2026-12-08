@@ -189,7 +189,7 @@
     const deckBefore = st.deck.slice();
     const screen = G.Run.finishBattle({ won: true, winner: 0, reason: g.winReason, turns: g.turn, stats: g.stats, game: g });
     eq(screen, 'reward');
-    eq(st.life, 29, '17 + 8 (勝利後回復20%) + 4 (水筒)');
+    eq(st.life, 31, '17 + 10 (勝利後回復20%、最大ライフ50) + 4 (水筒)');
     T.deepEq(st.deck.slice().sort(), deckBefore.sort(), 'deck intact after vault restore');
     eq(st.stats.battles, 1); eq(st.stats.wins, 1);
     // defeat path
@@ -210,7 +210,7 @@
     st.life = 10; st.phase = 'battle';
     st.pending = { battle: { enemyId: 'enemy_lost_codex', seed: 1 } };
     eq(G.Run.finishBattle({ won: true, winner: 0, reason: 'life', turns: 3, stats: {}, game: null }), 'reward');
-    eq(st.life, 18 + water, '10 + 8');
+    eq(st.life, 20 + water, '10 + 10 (20% of 50)');
     G.Run.finishReward();
     st.life = 5; st.phase = 'battle';
     st.pending = { battle: { enemyId: 'boss_loop_artisan', boss: true, seed: 2 } };

@@ -143,7 +143,7 @@
     const game = G.Engine.createGame({
       seed,
       players: [
-        { name: 'あなた', deck: buildDeck(rng, pool), isAI: false, life: 40 },
+        { name: 'あなた', deck: buildDeck(rng, pool), isAI: false, life: 50 },
         { name: edef.name, deck: buildDeck(rng, pool), isAI: true, life: edef.life, hazardTests: edef.hazardTests },
       ],
       options: { aiMistakeRate: 0.2 },

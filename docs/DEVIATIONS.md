@@ -278,3 +278,7 @@ SPEC のカード文・エンジンの意味は変えず、第1幕の通常敵�
 ## First-turn mana (integrator, 2026-11-09)
 - Both players' first turn always starts at max mana 1 (SPEC 戦闘ルール). `js/engine/turn.js`: on a player's first turn the per-turn max-mana bonus (`maxManaGainDelta`, 竜の心臓) does not apply.
 - 「戦闘開始時、マナ+N」 relics (燃える種火 +1, 予備の歯車 +2) previously raised **max** mana permanently (start at 2 or 3). They now add N mana on the first turn only via `player.flags.firstTurnManaBonus`; max mana is unaffected. Regression: `tests/first_turn_mana.test.js`.
+
+| 項目 | 変更前 | 変更後 | 理由 |
+|---|---|---|---|
+| プレイヤーの最大ライフ（`PLAYER_LIFE`, js/run/run.js） | 40 | 50 | 負けるときの平均ターンを7〜9にしたい。シミュ（12体×30戦）で負けたときの平均ターンが 7.6 → 8.4、勝率 50% → 54%。休憩の回復（30%）は15、勝利後の回復（20%）は10になる。（2026-12-08） |

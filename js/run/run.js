@@ -21,7 +21,7 @@
   // ---------------------------------------------------------------
   const Run = G.Run = G.Run || {};
   const LINEAGES = ['accel', 'cycle', 'chain', 'time', 'copy', 'doom'];
-  const PLAYER_LIFE = 40;
+  const PLAYER_LIFE = 50; // 2026-12: 40 → 50（負けるまでの平均ターンを7〜9に近づける）
   // QA tuning (docs/DEVIATIONS.md「QA tuning」): life carried over between battles with no healing made
   // act 1 a war of attrition. A won normal/elite battle heals 20% of max life; beating a boss heals fully.
   Run.POST_BATTLE_HEAL_RATE = 0.2;
