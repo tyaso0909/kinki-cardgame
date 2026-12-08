@@ -29,11 +29,11 @@
       ['火の粉の妖精', 0, 'common', 'monster'], ['マナ喰いの小妖精', 1, 'common', 'monster'], ['炉番のドワーフ', 2, 'common', 'monster'],
       ['魔力を啜る蝙蝠', 2, 'common', 'monster'], ['竜の卵', 1, 'common', 'monster'], ['火種', 0, 'common', 'spell'],
       ['夜明けの暴走炉', 0, 'common', 'spell'], ['燃え尽き', 0, 'common', 'spell'], ['焦熱解放', 'X', 'common', 'spell'],
-      ['帰還の火', 0, 'common', 'spell'], ['マナ封鎖', 2, 'common', 'spell'], ['魔力の泉', 2, 'common', 'crest'],
+      ['帰還の火', 0, 'common', 'spell'], ['マナ封鎖', 0, 'common', 'spell'], ['魔力の泉', 2, 'common', 'crest'],
       ['焚べ火の祭壇', 1, 'common', 'crest'], ['火喰い竜', 7, 'rare', 'monster'], ['炎翼の伝令', 3, 'rare', 'monster'],
       ['魔力奔流', 0, 'rare', 'spell'], ['過充填の槍', 0, 'rare', 'spell'], ['無限の坩堝', 5, 'rare', 'spell'],
       ['暴走する炉心', 3, 'rare', 'crest'], ['竜脈の火山', 2, 'rare', 'field'], ['黄金の水門', 0, 'legend', 'spell'],
-      ['永久機関', 4, 'legend', 'crest'], ['巡る不死鳥', 0, 'legend', 'monster'], ['焔帝竜', 10, 'legend', 'monster'],
+      ['永久機関', 4, 'legend', 'crest'], ['巡る不死鳥', 0, 'legend', 'monster'], ['焔帝竜', 12, 'legend', 'monster'],
       ['天井なき空', 7, 'taboo', 'crest']
     ];
     spec.forEach(function (s, i) {
@@ -82,9 +82,9 @@
   });
 
   test('炉番のドワーフ: own spells cost -1 (not monsters, not opponent)', async function () {
-    const g = await T.sandbox({ p0: { hand: ['accel_11', 'accel_02'], board: ['accel_03'], mana: 5 } });
+    const g = await T.sandbox({ p0: { hand: ['accel_30', 'accel_02'], board: ['accel_03'], mana: 5 } });
     const p = g.players[0];
-    eq(g.costOf(0, byDef(p.hand, 'accel_11')), 1);
+    eq(g.costOf(0, byDef(p.hand, 'accel_30')), 1, '魔力の種 2 → 1');
     eq(g.costOf(0, byDef(p.hand, 'accel_02')), 1);
   });
 
@@ -105,7 +105,7 @@
     g.players[0].manaGainedThisTurn = 0; // the egg already gave +1 at this turn's start
     await altar(g, g.players[0].board[0].uid);
     eq(g.costOf(0, byDef(g.players[0].hand, 'accel_14')), 4);
-    eq(g.costOf(0, byDef(g.players[0].hand, 'accel_24')), 7);
+    eq(g.costOf(0, byDef(g.players[0].hand, 'accel_24')), 9, '焔帝竜 12 − 3');
     const g2 = await T.sandbox({ p0: { board: ['accel_05'], deck: filler(3) }, p1: { deck: filler(3) } });
     await g2.endTurn(0); await g2.endTurn(1);
     eq(g2.players[0].mana, g2.players[0].maxMana + 1, 'egg gives +1 at turn start');
@@ -134,7 +134,7 @@
     const g = await T.sandbox({ p0: { hand: ['accel_08', 'accel_24'], mana: 0 } });
     const dragon = byDef(g.players[0].hand, 'accel_24');
     await play(g, 0, 'accel_08', { targets: [dragon.uid] });
-    eq(g.players[0].mana, 10); eq(g.players[0].grave.length, 2);
+    eq(g.players[0].mana, 12, '焔帝竜 costs 12'); eq(g.players[0].grave.length, 2);
   });
 
   test('焦熱解放: X damage', async function () {
@@ -215,7 +215,7 @@
     eq(g.costOf(0, byDef(g.players[0].hand, 'accel_24')), 0);
     await play(g, 0, 'accel_24');
     await g.endTurn(0); await g.endTurn(1);
-    eq(g.costOf(0, byDef(g.players[0].hand, 'accel_24')), 10, 'expired');
+    eq(g.costOf(0, byDef(g.players[0].hand, 'accel_24')), 12, 'expired');
   });
 
   test('暴走する炉心 / 竜脈の火山: mana gain bonuses', async function () {
@@ -256,11 +256,12 @@
     eq(g.players[0].exile.length, 1); ok(!byDef(g.players[0].hand, 'accel_23'));
   });
 
-  test('焔帝竜: damage = mana gained this turn', async function () {
+  test('焔帝竜 (2026-12): cost −1 per 5 mana gained by effects this battle; damage = mana spent this turn × 2', async function () {
     const g = await T.sandbox({ p0: { hand: ['accel_24', 'accel_21', 'accel_07'], mana: 10 } });
-    await play(g, 0, 'accel_21'); await play(g, 0, 'accel_07');
+    await play(g, 0, 'accel_21'); await play(g, 0, 'accel_07'); // gained 5 + 3 = 8 → cost 12 − 1
+    eq(g.costOf(0, byDef(g.players[0].hand, 'accel_24')), 11);
     await play(g, 0, 'accel_24');
-    eq(g.players[1].life, 32);
+    eq(g.players[1].life, 40 - 22, 'spent 0 + 0 + 11 → ×2');
     eq(g.getAttackers(0).length, 1, 'rush');
   });
 
@@ -278,8 +279,8 @@
   });
 
   // ---- combos ------------------------------------------------------------
-  test('コンボ 不死鳥ループ: altar+phoenix loop detected, runLoop(inf) → 焔帝竜 finisher kills', async function () {
-    const g = await T.sandbox({ p0: { hand: ['accel_23', 'accel_24'], crests: ['accel_13'], mana: 0 }, p1: { life: 100 } });
+  test('コンボ 不死鳥ループ: altar+phoenix loop detected, runLoop(inf) → 過充填の槍 finisher kills', async function () {
+    const g = await T.sandbox({ p0: { hand: ['accel_23', 'accel_17'], crests: ['accel_13'], mana: 0 }, p1: { life: 100 } });
     const rec = T.record(g, ['loopDetected']);
     for (let i = 0; i < 3; i++) {
       await play(g, 0, 'accel_23');
@@ -289,7 +290,7 @@
     const res = await g.runLoop(0, 'inf');
     eq(res.reason, 'overflow', 'no finisher yet → overflow after 999');
     ok(g.players[0].mana >= 1000);
-    await play(g, 0, 'accel_24');
+    await play(g, 0, 'accel_17');
     eq(g.winner, 0); eq(g.winReason, 'life');
   });
 
@@ -313,9 +314,10 @@
     eq(g.costOf(0, dragon), 0);
     await play(g, 0, 'accel_14');
     eq(g.players[0].mana, 5);
+    eq(g.players[1].life, 40 - 14, 'saved 7 → 14 damage (2026-12)');
     const at = g.getAttackers(0); eq(at.length, 1);
     await g.attack(0, at[0].uid, 'face');
-    eq(g.players[1].life, 35);
+    eq(g.players[1].life, 40 - 14 - 7, '7/7 rush');
   });
 
   test('コンボ 伝令で踏み倒し: herald drops 焔帝竜 for free after mana burst', async function () {
@@ -323,7 +325,7 @@
     await play(g, 0, 'accel_21'); await play(g, 0, 'accel_16'); // 3+5=8 → 16, gained 5
     await play(g, 0, 'accel_15');
     ok(byDef(g.players[0].board, 'accel_24'));
-    eq(g.players[1].life, 35, 'gained 5 this turn');
+    eq(g.players[1].life, 40 - 6, '2026-12: mana spent this turn (the herald\'s 3) × 2');
   });
 
   test('コンボ 炉心＋奔流: 暴走炉 +3→+6, 奔流 → 12, 過充填の槍 24 damage', async function () {

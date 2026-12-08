@@ -48,9 +48,9 @@
     // a stale/forged target uid is dropped at resolve time
     const giant = mon(g, 1, 'gen_31');
     await play(g, 0, 'gen_36', { targets: [giant.uid] });
-    eq(g.atkOf(giant), 9, 'warded: debuff fizzles');
-    await play(g, 0, 'gen_37'); // all enemies -1/-1 (not targeted)
-    eq(g.atkOf(giant), 8, 'global debuff still applies');
+    eq(g.atkOf(giant), 10, 'warded: debuff fizzles');
+    await play(g, 0, 'gen_37'); // all enemies -3/-3 (not targeted)
+    eq(g.atkOf(giant), 7, 'global debuff still applies');
     await play(g, 0, 'gen_34', { targets: [mon(g, 0, 'gen_32').uid] });
     eq(g.atkOf(mon(g, 0, 'gen_32')), 7, 'own warded monster buffed');
   });
@@ -61,16 +61,16 @@
     const tg = g.getAttackers(0)[0].targets;
     ok(tg.indexOf(giant.uid) < 0, 'untouchable not a target');
     ok(tg.indexOf('face') >= 0, 'face open');
-    const g2 = await T.sandbox({ p0: { board: [ready('tx_vanilla')], deck: filler(3) }, p1: { board: ['gen_31', 'cycle_27'], deck: filler(3) } });
+    const g2 = await T.sandbox({ p0: { board: [ready('tx_vanilla')], deck: filler(3) }, p1: { board: ['gen_31', 'time_27'], deck: filler(3) } });
     const tg2 = g2.getAttackers(0)[0].targets;
-    eq(tg2.length, 1, 'only the guard'); eq(tg2[0], mon(g2, 1, 'cycle_27').uid);
+    eq(tg2.length, 1, 'only the guard (the giant has 守護 too, but 不可侵 never guards)'); eq(tg2[0], mon(g2, 1, 'time_27').uid);
   });
 
   test('keyword 連撃: two attacks per turn, refreshed each turn', async function () {
-    const g = await T.sandbox({ p0: { board: [ready('copy_27', { attacksLeft: 2 })], deck: filler(5) }, p1: { deck: filler(5) } });
-    const k = mon(g, 0, 'copy_27');
+    const g = await T.sandbox({ p0: { board: [ready('gen_31', { attacksLeft: 2 })], deck: filler(5) }, p1: { deck: filler(5) } });
+    const k = mon(g, 0, 'gen_31');
     await g.attack(0, k.uid, 'face'); await g.attack(0, k.uid, 'face');
-    eq(g.players[1].life, 32); ok(!g.canAttackWith(0, k));
+    eq(g.players[1].life, 20, '10 × 2'); ok(!g.canAttackWith(0, k));
     await g.endTurn(0); await g.endTurn(1);
     eq(k.attacksLeft, 2, 'refreshed to 2');
   });
@@ -83,11 +83,11 @@
   });
 
   // ---------------------------------------------------------------- monsters
-  test('暁焔の竜王: refills mana to max (counts as gained mana)', async function () {
+  test('暁焔の竜王 (2026-12): 10/8 rush+pierce; max mana +2, then refills to max (counts as gained mana)', async function () {
     const g = await T.sandbox({ p0: { hand: ['accel_26'], mana: 9, maxMana: 9, deck: filler(3) } });
     const before = g.players[0].manaGainedThisTurn;
     await play(g, 0, 'accel_26');
-    eq(g.players[0].mana, 9); eq(g.players[0].manaGainedThisTurn - before, 7);
+    eq(g.players[0].maxMana, 11); eq(g.players[0].mana, 11); eq(g.players[0].manaGainedThisTurn - before, 9, '2 left → 11');
     ok(g.canAttackWith(0, mon(g, 0, 'accel_26')), 'rush');
   });
 
@@ -124,22 +124,23 @@
     eq(g.players[0].board.length, 3); eq(g.players[0].phantoms.length, 1 + 4);
   });
 
-  test('鏡像の騎士: 連撃 and a phantom that also has 連撃', async function () {
+  test('鏡像の騎士 (2026-12): 守護 and a phantom that also has 守護', async function () {
     const g = await T.sandbox({ p0: { hand: ['copy_27'], mana: 10, deck: filler(3) } });
     await play(g, 0, 'copy_27');
     const ph = g.players[0].phantoms[0];
-    ok(ph && ph.keywords.indexOf('double') >= 0); eq(ph.attacksLeft, 2);
+    ok(ph && ph.keywords.indexOf('guard') >= 0); ok(g.hasKeyword(mon(g, 0, 'copy_27'), 'guard'));
   });
 
-  test('天穿つ雷霆竜: cost −chain; rush + double', async function () {
+  test('天穿つ雷霆竜 (2026-12): 12/12; cost −1 per card played this battle; rush + double + pierce', async function () {
     const g = await T.sandbox({ p0: { hand: ['chain_26'], mana: 0, maxMana: 0, deck: filler(3) } });
-    g.players[0].chain = 8;
     const d = byDef(g.players[0].hand, 'chain_26');
+    eq(g.costOf(0, d), 8);
+    g.players[0].stats.cardsPlayed = 8;
     eq(g.costOf(0, d), 0);
     await play(g, 0, 'chain_26');
     const m = mon(g, 0, 'chain_26');
     await g.attack(0, m.uid, 'face'); await g.attack(0, m.uid, 'face');
-    eq(g.players[1].life, 40 - 16);
+    eq(g.players[1].life, 40 - 24);
   });
 
   test('迅雷の獅子: +1 atk per card played this turn, until end of turn', async function () {
@@ -158,19 +159,23 @@
     eq(g.active, 0, 'extra turn');
   });
 
-  test('停滞の番人: opponent timed counts +2', async function () {
-    const g = await T.sandbox({ p0: { hand: ['time_27'], mana: 10, deck: filler(3) }, p1: { timed: [{ id: 'time_07', count: 1 }], deck: filler(3) } });
+  test('停滞の番人 (2026-12): 4/10 guard; 40+ damage at once from the opponent becomes 20', async function () {
+    const g = await T.sandbox({ p0: { hand: ['time_27'], mana: 10, life: 100, deck: filler(3) }, p1: { deck: filler(3) } });
     await play(g, 0, 'time_27');
-    eq(g.players[1].timed[0].timedCount, 3);
+    const k = mon(g, 0, 'time_27'); eq(g.atkOf(k), 4); eq(g.hpOf(k), 10); ok(g.hasKeyword(k, 'guard'));
+    await g.makeCtx(1, null).damage(g.players[0], 50);
+    eq(g.players[0].life, 80, '50 → 20');
+    await g.makeCtx(1, null).damage(g.players[0], 39);
+    eq(g.players[0].life, 41, 'under 40 is untouched');
   });
 
-  test('骸の黒竜: exiles grave monsters, +N/+N and curse N', async function () {
+  test('骸の黒竜 (2026-12): 9/7 rush; discard any, then +2/+2 and curse 1 per grave monster (nothing exiled)', async function () {
     const g = await T.sandbox({ p0: { hand: ['doom_26'], grave: ['tx_vanilla', 'tx_vanilla', 'tx_vanilla', 'gen_05'], mana: 10, deck: filler(3) } });
     await play(g, 0, 'doom_26');
     const d = mon(g, 0, 'doom_26');
-    eq(g.atkOf(d), 10); eq(g.hpOf(d), 10); eq(g.players[1].curse, 3);
-    eq(g.players[0].grave.filter(function (c) { return DB.get(c.defId).type === 'monster'; }).length, 0);
-    eq(g.players[0].exile.length, 3);
+    eq(g.atkOf(d), 9 + 6); eq(g.hpOf(d), 7 + 6); eq(g.players[1].curse, 3);
+    eq(g.players[0].grave.filter(function (c) { return DB.get(c.defId).type === 'monster'; }).length, 3);
+    eq(g.players[0].exile.length, 0); ok(g.canAttackWith(0, d), 'rush');
   });
 
   test('終焉を告げる騎士: on death destroys an enemy monster', async function () {
@@ -186,10 +191,12 @@
     ok(!g.makeCtx(1, null).candidatesFor({ kind: 'monster', side: 'enemy' }).length, 'ward');
   });
 
-  test('終末の獣: destroys every other monster', async function () {
-    const g = await T.sandbox({ p0: { hand: ['gen_33'], board: ['tx_vanilla'], phantoms: ['tx_vanilla'], mana: 10, deck: filler(3) }, p1: { board: ['gen_31', 'tx_vanilla'], deck: filler(3) } });
+  test('終末の獣 (2026-12): 15/15 rush+double; the opponent\u2019s board, hand and grave go to the bottom of their deck', async function () {
+    const g = await T.sandbox({ p0: { hand: ['gen_33'], board: ['tx_vanilla'], phantoms: ['tx_vanilla'], mana: 10, deck: filler(3) }, p1: { board: ['gen_31', 'tx_vanilla'], phantoms: ['tx_vanilla'], hand: filler(2), grave: filler(1), deck: filler(3) } });
     await play(g, 0, 'gen_33');
-    eq(g.monstersOf(0).length, 1); eq(g.monstersOf(1).length, 0, 'even 加護・不可侵 dies to a global effect');
+    eq(g.monstersOf(0).length, 3, 'my side is untouched');
+    eq(g.monstersOf(1).length, 0, 'even 加護・不可侵 goes (not targeted)'); eq(g.players[1].hand.length, 0); eq(g.players[1].grave.length, 0);
+    eq(g.players[1].deck.length, 3 + 2 + 2 + 1, 'the phantom vanished');
   });
 
   // ---------------------------------------------------------------- buffs
@@ -231,35 +238,43 @@
 
   // ---------------------------------------------------------------- debuffs
   test('debuffs: 脱力の呪い / 衰弱の霧 / 縮小の呪文 / 刻の剥落 / 入れ替えの鏡', async function () {
-    const g = await T.sandbox({ p0: { hand: ['gen_36', 'gen_37', 'gen_38', 'time_29', 'copy_29'], mana: 20, deck: filler(5) }, p1: { board: ['gen_33', 'cycle_27', 'tx_colossus', { id: 'tx_vanilla', hp: 1 }], deck: filler(5) } });
-    const beast = mon(g, 1, 'gen_33'), col = mon(g, 1, 'cycle_27'), sealc = mon(g, 1, 'tx_colossus');
+    const g = await T.sandbox({ p0: { hand: ['gen_36', 'gen_37', 'gen_38', 'time_29', 'copy_29'], mana: 20, deck: filler(5) }, p1: { board: ['gen_33', 'time_27', 'tx_colossus', { id: 'tx_vanilla', hp: 1 }], deck: filler(5) } });
+    const beast = mon(g, 1, 'gen_33'), col = mon(g, 1, 'time_27'), sealc = mon(g, 1, 'tx_colossus');
+    eq(g.costOf(0, byDef(g.players[0].hand, 'gen_36')), 0); eq(g.costOf(0, byDef(g.players[0].hand, 'gen_38')), 2); eq(g.costOf(0, byDef(g.players[0].hand, 'copy_29')), 0);
     await play(g, 0, 'gen_36', { targets: [beast.uid] });
-    eq(g.atkOf(beast), 10); eq(g.maxHpOf(beast), 10);
-    await play(g, 0, 'gen_37');
-    eq(g.atkOf(beast), 9); eq(g.players[1].board.length, 3, '1-hp monster died');
+    eq(g.atkOf(beast), 13); eq(g.maxHpOf(beast), 13);
     await play(g, 0, 'gen_38', { targets: [beast.uid] });
     eq(g.atkOf(beast), 1); eq(g.hpOf(beast), 1);
     g.makeCtx(1, null).buff(col, { atk: 5, hp: 5 });
     await play(g, 0, 'time_29', { targets: [col.uid] });
-    eq(g.atkOf(col), 4 - 2); eq(g.maxHpOf(col), 8 - 2);
+    eq(g.atkOf(col), 4 - 2); eq(g.maxHpOf(col), 10 - 2);
     await play(g, 0, 'copy_29', { targets: [sealc.uid] });
-    eq(g.atkOf(sealc), 9); eq(g.hpOf(sealc), 5);
+    eq(g.atkOf(sealc), 10); eq(g.hpOf(sealc), 6);
+    await play(g, 0, 'gen_37'); // 2026-12: all enemies -3/-3
+    eq(g.players[1].board.length, 2, 'the 1/1 beast and the 1-hp monster died');
+    eq(g.atkOf(sealc), 7); eq(g.maxHpOf(sealc), 3); eq(g.atkOf(col), 0); eq(g.maxHpOf(col), 5);
   });
 
   test('debuffs: 帯電の網 (per card, until end of turn), 呪詛の重み, 重力の谷', async function () {
-    const g = await T.sandbox({ p0: { crests: ['chain_29', 'doom_29'], hand: ['chain_05', 'chain_05'], mana: 10, deck: filler(5) }, p1: { board: ['cycle_27', { id: 'tx_vanilla', hp: 2 }], curse: 9, deck: filler(5) } });
-    const col = mon(g, 1, 'cycle_27');
-    eq(g.atkOf(col), 3, '呪詛9 → -1/-1'); eq(g.maxHpOf(col), 7);
+    const g = await T.sandbox({ p0: { crests: ['chain_29', 'doom_29'], hand: ['chain_05', 'chain_05'], mana: 10, deck: filler(5) }, p1: { board: ['time_27', { id: 'tx_vanilla', hp: 2 }], curse: 5, deck: filler(5) } });
+    const col = mon(g, 1, 'time_27');
+    eq(g.atkOf(col), 3, '呪詛5 → -1/-1 (2026-12: per 3 curse)'); eq(g.maxHpOf(col), 9);
     await play(g, 0, 'chain_05');
     eq(g.atkOf(col), 2);
-    await g.makeCtx(0, null).addCurse(g.players[1], 1); // 10 curse → -2/-2
+    await g.makeCtx(0, null).addCurse(g.players[1], 1); // 6 curse → -2/-2
     await play(g, 0, 'chain_05');
-    eq(g.atkOf(col), 0); eq(g.maxHpOf(col), 6);
-    eq(g.players[1].board.length, 1, '2-hp monster swept at 呪詛10');
+    eq(g.atkOf(col), 0); eq(g.maxHpOf(col), 8);
+    eq(g.players[1].board.length, 1, '2-hp monster swept at 呪詛6');
     await g.endTurn(0);
-    eq(g.atkOf(col), 3, '帯電の網 expired (4 − 2 for 呪詛10, +1: 写本の巨像 itself grew when P1 drew)');
-    const g2 = await T.sandbox({ field: 'gen_39', p0: { board: ['cycle_27'], deck: filler(3) }, p1: { board: ['cycle_27'], deck: filler(3) } });
-    eq(g2.atkOf(g2.players[0].board[0]), 2); eq(g2.atkOf(g2.players[1].board[0]), 2);
+    eq(g.atkOf(col), 2, '帯電の網 expired (4 − 2 for 呪詛6)');
+    // 重力の谷 (2026-12): only when attacking, −2 until the end of that turn; defenders keep their attack
+    const g2 = await T.sandbox({ field: 'gen_39', p0: { board: [ready('time_27')], deck: filler(3) }, p1: { board: ['tx_vanilla'], deck: filler(3) } });
+    const keeper = g2.players[0].board[0];
+    eq(g2.atkOf(keeper), 4); eq(g2.atkOf(g2.players[1].board[0]), 2, 'no penalty while not attacking');
+    await g2.attack(0, keeper.uid, 'face');
+    eq(g2.players[1].life, 38, '4 − 2'); eq(g2.atkOf(keeper), 2, 'still −2 this turn');
+    await g2.endTurn(0);
+    eq(g2.atkOf(keeper), 4, 'back after the turn');
   });
 
   // ---------------------------------------------------------------- max mana
@@ -313,13 +328,13 @@
     ok(g2.getAttackers(0)[0].targets.indexOf('face') >= 0, 'next turn: face is fine');
   });
 
-  test('小鬼の爆弾魔: 突進 into a monster, dies, 2 to the player and every enemy monster', async function () {
+  test('小鬼の爆弾魔 (2026-12): 突進 into a monster, dies, 3 to the player and every enemy monster', async function () {
     const g = await T.sandbox({ p0: { hand: ['gen_43'], mana: 10, deck: filler(5) }, p1: { board: ['tx_vanilla', { id: 'tx_vanilla', hp: 2 }], deck: filler(5) } });
     await play(g, 0, 'gen_43');
     await g.attack(0, g.players[0].board[0].uid, g.players[1].board[0].uid);
     eq(g.players[0].board.length, 0, 'bomber died (2/1 vs 2/3)');
-    eq(g.players[1].life, 38);
-    eq(g.players[1].board.length, 0, '2+2 kills the 2/3, 2 kills the 2/2');
+    eq(g.players[1].life, 37);
+    eq(g.players[1].board.length, 0, '2+3 kills the 2/3, 3 kills the 2/2');
   });
 
   test('朧: 群れ火の蜥蜴 adds a 朧 copy to the deck and deals 3; 朧 cards never return to the run deck', async function () {

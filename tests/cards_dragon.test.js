@@ -61,12 +61,12 @@
     ok(g.canAttackWith(0, d), 'rush');
   });
 
-  test('禁忌の万巻竜: draw 5, then damage = hand×3 (no mill)', async function () {
+  test('禁忌の万巻竜 (2026-12): draw 5, then damage = hand×5 (no mill); my hand costs −1', async function () {
     const g = await T.sandbox({ p0: { hand: ['cycle_34'], board: ['cycle_02', 'cycle_02'], deck: filler(10) }, p1: { life: 60, deck: filler(40) } });
     await g.useAbility(0, byDef(g.players[0].hand, 'cycle_34').uid, []);
     const hand = g.players[0].hand.length;
     eq(hand, 1 + 5);
-    eq(g.players[1].life, 60 - hand * 3);
+    eq(g.players[1].life, 60 - hand * 5);
     eq(g.players[1].deck.length, 40, 'the enemy deck is untouched');
   });
 
@@ -134,9 +134,10 @@
     ok(g.hasKeyword(hatch, 'charge'));
     await play(g, 0, 'chain_33');
     ok(g.hasKeyword(hatch, 'rush') && g.hasKeyword(hatch, 'double')); eq(hatch.attacksLeft, 2);
+    eq(g.costOf(0, byDef(g.players[0].hand, 'chain_34')), 10 - 2, '2026-12: −1 per card played this battle');
     await play(g, 0, 'chain_34');
     const n = g.players[0].chain;
-    eq(g.players[1].life, 40 - n);
+    eq(g.players[1].life, 40 - n * 2, 'chain ×2'); eq(g.players[1].board.length, 0);
     await g.endTurn(0);
     ok(!g.hasKeyword(hatch, 'double'), 'expired');
   });
@@ -157,13 +158,16 @@
   });
 
   test('複製: 鏡鱗の子竜 / 竜の映し身 / 千鏡の幻竜', async function () {
-    const g = await T.sandbox({ p0: { hand: ['copy_32', 'copy_33', 'copy_34'], mana: 30, deck: filler(5) } });
+    const g = await T.sandbox({ p0: { hand: ['copy_32', 'copy_33', 'copy_34', 'copy_33'], mana: 30, deck: filler(5) } });
     await play(g, 0, 'copy_32');
     eq(g.players[0].phantoms.length, 2); ok(g.isDragon(g.players[0].phantoms[0]), 'phantoms are dragons');
     await play(g, 0, 'copy_33', { targets: [mon(g, 0, 'copy_32').uid] });
     eq(g.players[0].phantoms.length, 5);
-    await play(g, 0, 'copy_34');
-    eq(g.players[0].phantoms.length, 5 + 7, 'one per dragon (1 + 5 phantoms + itself)');
+    await play(g, 0, 'copy_34'); // 2026-12: 6/8 rush+guard, nothing on summon
+    eq(g.players[0].phantoms.length, 5);
+    const k = mon(g, 0, 'copy_34'); ok(g.hasKeyword(k, 'rush') && g.hasKeyword(k, 'guard'));
+    await play(g, 0, 'copy_33', { targets: [mon(g, 0, 'copy_32').uid] });
+    eq(g.players[0].phantoms.length, G.Engine.Game.PHANTOM_CAP, 'each new phantom brings a 千鏡 phantom, which does the same → up to the cap');
   });
 
   test('終焉: 骨竜の幼体 / 竜葬の儀 / 封じられし古竜 (unsealed at 10 grave cards, stays unsealed)', async function () {
@@ -187,12 +191,14 @@
     ok(g2.canAttackWith(0, o2), 'once unsealed, stays unsealed');
   });
 
-  test('汎用: 竜狩りの大弩 (destroy a dragon) / 竜の盟約 (my dragons have 加護)', async function () {
-    const g = await T.sandbox({ p0: { hand: ['gen_44'], mana: 10, deck: filler(5) }, p1: { board: ['accel_36', 'tx_vanilla'], crests: [], deck: filler(5) } });
+  test('汎用: 竜狩りの大弩 (2026-12: any enemy monster, then 3 / 8 if it was a dragon) / 竜の盟約 (my dragons have 加護)', async function () {
+    const g = await T.sandbox({ p0: { hand: ['gen_44', 'gen_44'], mana: 10, deck: filler(5) }, p1: { board: ['accel_36', 'tx_vanilla'], crests: [], deck: filler(5) } });
     const cands = g.makeCtx(0, null).candidatesFor(DB.get('gen_44').targets).map(function (m) { return m.defId; });
-    eq(cands.join(), 'accel_36', 'only dragons');
+    eq(cands.length, 2, 'any enemy monster');
     await play(g, 0, 'gen_44', { targets: [mon(g, 1, 'accel_36').uid] });
-    eq(g.players[1].board.length, 1);
+    eq(g.players[1].board.length, 1); eq(g.players[1].life, 32, 'dragon → 3 + 5');
+    await play(g, 0, 'gen_44', { targets: [mon(g, 1, 'tx_vanilla').uid] });
+    eq(g.players[1].board.length, 0); eq(g.players[1].life, 29, 'not a dragon → 3');
     const g2 = await T.sandbox({ p0: { hand: ['gen_44'], mana: 10, deck: filler(5) }, p1: { board: ['accel_36'], crests: ['gen_45'], deck: filler(5) } });
     ok(g2.hasKeyword(mon(g2, 1, 'accel_36'), 'ward'));
     eq(g2.makeCtx(0, null).candidatesFor(DB.get('gen_44').targets).length, 0, '盟約: warded from 大弩');

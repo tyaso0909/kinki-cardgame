@@ -27,7 +27,7 @@
       ok(e.reward && e.reward.gold, e.id + ' reward');
     });
     eq(DB.get('boss_loop_artisan').life, 60); eq(DB.get('boss_storm_magus').life, 125);
-    eq(DB.get('boss_time_thief').life, 115); eq(DB.get('boss_collector').life, 50); eq(DB.get('boss_mirror_lord').life, 200);
+    eq(DB.get('boss_time_thief').life, 115); eq(DB.get('boss_collector').life, 75); eq(DB.get('boss_mirror_lord').life, 175);
     bosses.forEach(function (b) { ok(b.enrage && typeof b.enrage.apply === 'function', b.id + ' enrage'); ok(b.lastWords && b.diary, b.id + ' flavor'); ok(b.field, b.id + ' field'); });
     elites.forEach(function (e) { eq(e.trumps.length, 1, e.id + ' one trump'); eq(e.relicNames.length, 1, e.id + ' one relic'); });
   });
@@ -75,7 +75,10 @@
   test('hazard ループ職人: 祭壇40 + 不死鳥30 + 出口30 = 100', async () => {
     if (!cardsLoaded) return;
     const g = await bossSandbox('boss_loop_artisan', { crests: [id('焚べ火の祭壇')], hand: [id('ぜんまい仕掛けの不死鳥'), id('最後の一周')] });
-    eq(g.hazard(1), 100);
+    eq(g.hazard(1), 99, 'forecastFromTurn 3: the meter stops at 99 until its 3rd turn has started');
+    eq(g.forecastLockLeft(1), 3 - g.players[1].turnsTaken);
+    g.players[1].turnsTaken = 3;
+    eq(g.forecastLockLeft(1), 0); eq(g.hazard(1), 100);
     const g2 = await bossSandbox('boss_loop_artisan', { crests: [id('焚べ火の祭壇')], board: [id('ぜんまい仕掛けの不死鳥')] });
     eq(g2.hazard(1), 70);
   });
@@ -141,7 +144,7 @@
     eq(b2.deck.length, 25); eq(b2.residual.length, 0);
     // through enemyPlayerConfig + createGame: residual instances carry residual:true after start
     const cfg = G.AI.enemyPlayerConfig(def, { playerDeckIds: player, prevRunDeckIds: prev, seed: 5, playerRelics: [] });
-    eq(cfg.deck.length, 33); eq(cfg.residualIds.length, 3); eq(cfg.name, '鏡の主'); eq(cfg.life, 200);
+    eq(cfg.deck.length, 33); eq(cfg.residualIds.length, 3); eq(cfg.name, '鏡の主'); eq(cfg.life, 175);
     const g = G.Engine.createGame({ seed: 5, players: [{ name: 'P', deck: player, isAI: false }, cfg], field: cfg.field, options: { fieldOwner: 1 } });
     await g.start();
     const all = g.players[1].deck.concat(g.players[1].hand);

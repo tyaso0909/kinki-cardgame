@@ -210,11 +210,13 @@
     await play(g, 0, 'copy_22'); eq(g.players[0].hand.length, 2, 'the copied 大魔典 chains again');
   });
 
-  test('万象を映す魔神: stats = monsters×3, rush', async function () {
+  test('万象を映す魔神 (2026-12): stats = monsters×4, +1 mana per monster, rush', async function () {
     const g = await T.sandbox({ p0: { hand: ['copy_23'], board: ['copy_02'], phantoms: ['copy_02', 'copy_02'], mana: 8 } });
+    const cost = g.costOf(0, byDef(g.players[0].hand, 'copy_23'));
     await play(g, 0, 'copy_23');
     const d = byDef(g.players[0].board, 'copy_23');
-    eq(g.atkOf(d), 12); eq(g.hpOf(d), 12);
+    eq(g.atkOf(d), 16); eq(g.hpOf(d), 16, '4 monsters incl. itself ×4');
+    eq(g.players[0].mana, 8 - cost + 4, '+1 mana per monster');
     ok(g.getAttackers(0).some(function (a) { return a.uid === d.uid; }));
   });
 
@@ -302,15 +304,15 @@
     ok(g.winner === 0 || g.players[1].life <= 4);
   });
 
-  test('コンボ 女王と双子 → 万象を映す魔神 90+/90+ rush', async function () {
+  test('コンボ 女王と双子 → 万象を映す魔神 130+/130+ rush', async function () {
     const g = await T.sandbox({ p0: { hand: ['copy_02', 'copy_23'], board: ['copy_21'], crests: ['copy_12'], mana: 4 }, p1: { life: 200 } });
     await play(g, 0, 'copy_02');
     await play(g, 0, 'copy_23');
     const d = byDef(g.players[0].board, 'copy_23');
-    eq(g.atkOf(d), 33 * 3);
+    eq(g.atkOf(d), 33 * 4);
     const at = g.getAttackers(0).find(function (a) { return a.uid === d.uid; }); ok(at, 'rush');
     await g.attack(0, d.uid, 'face');
-    eq(g.players[1].life, 200 - 99);
+    eq(g.players[1].life, 200 - 132);
   });
 
   test('コンボ 粘体と祭壇: 2 → 4 → 8 doubling via altar', async function () {

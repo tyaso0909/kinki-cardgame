@@ -4,7 +4,7 @@
   const T = G.Test, test = T.test, eq = T.eq;
   const F = function (n) { return new Array(n).fill('basic_01'); };
   test('attacksRemaining: 通常1・連撃2・一瞬の永遠で+1（1回殴った後も1回残る）', async function () {
-    const g = await T.sandbox({ p0: { board: ['doom_01', 'copy_27'], hand: ['time_09'], mana: 5, deck: F(5) }, p1: { life: 100, deck: F(5) } });
+    const g = await T.sandbox({ p0: { board: ['doom_01', 'gen_31'], hand: ['time_09'], mana: 5, deck: F(5) }, p1: { life: 100, deck: F(5) } }); // 2026-12: 鏡像の騎士 lost 連撃 → 不可侵の巨神 (10/10 連撃)
     const [sk, kn] = g.players[0].board;
     [sk, kn].forEach(function (m) { m.summonedTurn = -5; m.attacksLeft = g.attacksPerTurn(m); });
     eq(g.attacksRemaining(sk), 1); eq(g.attacksRemaining(kn), 2);
@@ -15,6 +15,6 @@
     await g.attack(0, sk.uid, 'face');
     eq(g.attacksRemaining(sk), 0);
     for (let i = 0; i < 3; i++) await g.attack(0, kn.uid, 'face');
-    eq(g.players[1].life, 100 - 2 - 12);
+    eq(g.players[1].life, 100 - 2 - 30);
   });
 })(globalThis.G = globalThis.G || {});

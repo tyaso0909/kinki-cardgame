@@ -26,7 +26,7 @@
   test('time: all 25 cards registered with SPEC metadata', function () {
     const names = ['時計仕掛けの小鳥', '砂時計の番人', '未来視の梟', '過去からの来訪者', '時の歯車', '時の前借り', '時限爆弾', '未来の手紙', '一瞬の永遠', '時間停止',
       '足止めの砂', '刻む時の紋章', '小さな巻き戻し', '時喰いの砂時計', '刻を統べる竜', '未来から来た英雄', '巻き戻しの鐘', '永遠の午後', '時渡りの剣士', '歴史改変',
-      '時の王冠', '時を巡る魔女', '時の果て', '時間逆行', '止まった世界'];
+      '時の王冠', '時を巡る魔女', '時の果て', '時間逆行', '閉ざされた未来'];
     const costs = [1, 3, 2, 2, 0, 0, 1, 0, 2, 3, 2, 2, 1, 4, 7, 0, 3, 3, 3, 3, 5, 4, 5, 3, 8];
     const rar = ['common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common',
       'rare', 'rare', 'rare', 'rare', 'rare', 'rare', 'rare', 'legend', 'legend', 'legend', 'legend', 'taboo'];
@@ -170,13 +170,14 @@
     for (let i = 0; i < 3; i++) { await g.endTurn(0); await g.endTurn(1); }
     eq(g.players[1].life, 1);
     if (!G.EnemyDB.has('tb_boss')) G.EnemyDB.register({ id: 'tb_boss', name: 'Bボス', life: 200, deck: [], kind: 'boss', isBoss: true });
-    const g2 = await T.sandbox({ p0: { hand: ['time_23', 'time_15'], mana: 20 }, p1: { life: 200 } });
+    const g2 = await T.sandbox({ p0: { hand: ['time_23', 'time_15'], mana: 20, deck: deck(5) }, p1: { life: 200, deck: deck(5) } });
     g2.players[1].enemyDefId = 'tb_boss';
-    await play(g2, 0, 'time_23'); await play(g2, 0, 'time_15'); // dragon fires it now
+    await play(g2, 0, 'time_23'); await play(g2, 0, 'time_15');
+    await g2.endTurn(0); // 2026-12: the dragon advances every timer by 10 at my turn end
     eq(g2.players[1].life, 100, 'boss resists: halved');
   });
 
-  test('止まった世界: opponent never gets a turn; I lose 5 each turn start', async function () {
+  test('閉ざされた未来: opponent never gets a turn; I lose 5 each turn start', async function () {
     const g = await T.sandbox({ p0: { crests: ['time_25'], mana: 5, deck: deck(6), life: 40 }, p1: { deck: deck(6) } });
     await g.endTurn(0);
     eq(g.active, 0); eq(g.streak, 2); eq(g.players[0].life, 35);
@@ -208,12 +209,15 @@
     await g2.endTurn(0); eq(g2.active, 1, '4 cards is not enough');
   });
 
-  test('コンボ 時限爆弾の一斉起爆: 刻を統べる竜 fires all timed cards now', async function () {
+  test('コンボ 時限爆弾の一斉起爆 (2026-12): 刻を統べる竜 casts a timed card from the deck, and every timer fires at my turn end', async function () {
     // (the sandbox's own turn-1 start already ticks each timer once, so counts are chosen ≥2)
-    const g = await T.sandbox({ p0: { hand: ['time_15'], timed: [{ id: 'time_07', count: 3 }, { id: 'time_07', count: 2 }, { id: 'time_16', count: 4 }], mana: 10 }, p1: { life: 40 } });
-    eq(g.players[0].timed.length, 3); eq(g.players[1].life, 40);
+    const g = await T.sandbox({ p0: { hand: ['time_15'], timed: [{ id: 'time_07', count: 3 }, { id: 'time_07', count: 2 }, { id: 'time_16', count: 4 }], mana: 10, deck: ['time_07'].concat(deck(4)) }, p1: { life: 60, deck: deck(5) } });
+    eq(g.players[0].timed.length, 3); eq(g.players[1].life, 60);
     await play(g, 0, 'time_15');
-    eq(g.players[1].life, 20); eq(g.players[0].timed.length, 0);
+    eq(g.players[0].timed.length, 4, 'a 時限爆弾 came out of the deck for free');
+    eq(g.players[1].life, 60, 'nothing fires yet');
+    await g.endTurn(0);
+    eq(g.players[1].life, 30, 'three bombs'); eq(g.players[0].timed.length, 0);
     eq(g.players[0].board.length, 2, 'dragon + hero');
   });
 

@@ -180,10 +180,13 @@
   });
 
   test('ボスの遺物: 作業台, 欠けた歯車, 指揮棒, 嵐の目, 手袋, 狂った砂時計, ルーペ, 鍵束, 姿見', async function () {
-    const g = await battle([], ['relic_artisan_workbench', 'relic_missing_gear', 'relic_thunder_baton', 'relic_eye_of_storm'], deck(12), deck(6).concat(['boss1_01']).concat(deck(8)));
-    ok(byDef(g.players[1].hand, 'boss1_01'), 'workbench fetched the phoenix');
+    const g = await battle([], ['relic_artisan_workbench', 'relic_missing_gear', 'relic_thunder_baton', 'relic_eye_of_storm'], deck(12), deck(14).concat(['boss1_01']));
+    ok(!byDef(g.players[1].hand, 'boss1_01'), '2026-11-21: the workbench no longer fetches at battle start');
     await g.endTurn(0);
     eq(g.players[1].chain, 2, 'baton');
+    await g.endTurn(1); await g.endTurn(0); await g.endTurn(1); await g.endTurn(0);
+    eq(g.players[1].turnsTaken, 3);
+    ok(byDef(g.players[1].hand, 'boss1_01'), 'workbench fetched the phoenix at the start of its 3rd turn');
     const ph = byDef(g.players[1].hand, 'boss1_01');
     const ctx = g.makeCtx(1, null); await ctx.exile(ph); eq(g.players[1].exile.length, 1);
     g.players[1].mana = 5; g.addCard(1, 'tc_spark', 'hand'); await play(g, 1, 'tc_spark');

@@ -88,13 +88,13 @@
   });
 
   // ---- ボス3 ----
-  test('時盗みの魔女 + 奪われた砂時計: extra turn, opponent draws 0, witch recovers spell; witch death skips turn', async function () {
+  test('時盗みの魔女 + 奪われた砂時計: extra turn, opponent draws 0, the hourglass is exiled (no recovery); witch death skips turn', async function () {
     const g = await T.sandbox({ p0: { board: ['boss3_01'], hand: ['boss3_02'], mana: 10, deck: deck(10) }, p1: { deck: deck(5) } });
     await play(g, 0, 'boss3_02');
     eq(g.players[0].extraTurns, 1);
     await g.endTurn(0);
     eq(g.active, 0); eq(g.streak, 2);
-    ok(byDef(g.players[0].hand, 'boss3_02'), 'witch recovered the hourglass');
+    ok(!byDef(g.players[0].hand, 'boss3_02') && byDef(g.players[0].exile, 'boss3_02'), '2026-11-21: the hourglass is exiled after use, so the witch cannot bring it back');
     await g.endTurn(0);
     eq(g.active, 1); eq(g.players[1].hand.length, 0, 'opponent drew 0');
     await g.endTurn(1);

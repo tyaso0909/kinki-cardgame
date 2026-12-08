@@ -158,12 +158,13 @@
     await play(g, 0, 'doom_23'); eq(g.players[1].curse, 14);
   });
 
-  test('屍山の巨人: X = grave monsters ×2; dies at 0', async function () {
-    const g = await T.sandbox({ p0: { hand: ['doom_17'], grave: ['tb_vanilla', 'tb_vanilla', 'tb_cheap', 'tb_zero'], mana: 10 } });
+  test('屍山の巨人 (2026-12): X = grave cards ×3; on summon X to the opponent and every enemy monster; dies at 0', async function () {
+    const g = await T.sandbox({ p0: { hand: ['doom_17'], grave: ['tb_vanilla', 'tb_vanilla', 'tb_cheap', 'tb_zero'], mana: 10 }, p1: { board: ['tb_vanilla'] } });
     await play(g, 0, 'doom_17');
     const giant = g.players[0].board[0];
-    eq(g.atkOf(giant), 6); eq(g.hpOf(giant), 6);
-    await g.attack(0, giant.uid, 'face'); eq(g.players[1].life, 34, 'rush');
+    eq(g.atkOf(giant), 12); eq(g.hpOf(giant), 12, '4 grave cards (any type) ×3');
+    eq(g.players[1].life, 28); eq(g.players[1].board.length, 0, 'summon damage swept their board');
+    await g.attack(0, giant.uid, 'face'); eq(g.players[1].life, 16, 'rush');
     const g2 = await T.sandbox({ p0: { hand: ['doom_17'], mana: 10 } });
     await play(g2, 0, 'doom_17'); eq(g2.players[0].board.length, 0, '0/0 dies');
   });

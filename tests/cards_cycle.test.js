@@ -23,7 +23,7 @@
       ['忘却の波', 2, 'common', 'spell'], ['深淵の問い', 1, 'common', 'spell'], ['言霊の洪水', 0, 'common', 'spell'],
       ['満ちる書架', 2, 'common', 'crest'], ['大図書館の司書長', 4, 'rare', 'monster'], ['流転の水竜', 6, 'rare', 'monster'],
       ['巻き戻しの泉', 2, 'rare', 'spell'], ['溢れ出す記憶', 3, 'rare', 'spell'], ['沈む書庫', 3, 'rare', 'crest'],
-      ['底なしの湖', 2, 'rare', 'field'], ['逆巻く大海嘯', 4, 'rare', 'spell'], ['永劫の書', 4, 'legend', 'crest'],
+      ['底なしの湖', 2, 'rare', 'field'], ['逆巻く大海嘯', 4, 'rare', 'spell'], ['永劫の書', 5, 'legend', 'crest'],
       ['時を綴る大賢者', 5, 'legend', 'monster'], ['書喰らいの海魔', 8, 'legend', 'monster'], ['全知の雫', 3, 'legend', 'spell'],
       ['終わりなき頁', 6, 'taboo', 'crest']
     ];
@@ -140,11 +140,13 @@
     await play(g, 0, 'cycle_05'); eq(g.players[0].mana, 2);
   });
 
-  test('流転の水竜: revives a grave monster (with its onSummon)', async function () {
-    const g = await T.sandbox({ p0: { hand: ['cycle_15'], grave: ['cycle_05', 'cycle_01'], mana: 6, deck: filler(3) } });
+  test('流転の水竜 (2026-12): 6/7, draws 2 on summon, then 1 per own card sent to the grave (spent spells too)', async function () {
+    const g = await T.sandbox({ p0: { hand: ['cycle_15', 'cycle_05'], mana: 7, deck: filler(8) } });
     await play(g, 0, 'cycle_15');
-    eq(g.players[0].board.length, 2); ok(byDef(g.players[0].board, 'cycle_01'));
-    eq(g.players[0].hand.length, 1, 'revived dwarf drew');
+    const d = byDef(g.players[0].board, 'cycle_15'); eq(g.atkOf(d), 6); eq(g.hpOf(d), 7);
+    eq(g.players[0].hand.length, 1 + 2, 'drew 2');
+    await play(g, 0, 'cycle_05'); // draw 2, then the spell itself goes to the grave → +1
+    eq(g.players[0].hand.length, 3 - 1 + 2 + 1);
   });
 
   test('巻き戻しの泉: casts a grave spell for free, then exiles it', async function () {
@@ -169,7 +171,7 @@
   test('逆巻く大海嘯: grave count damage, then grave → deck', async function () {
     const g = await T.sandbox({ p0: { hand: ['cycle_20'], grave: filler(7), mana: 4, deck: [] } });
     await play(g, 0, 'cycle_20');
-    eq(g.players[1].life, 33); eq(g.players[0].deck.length, 7); eq(g.players[0].grave.length, 1, 'the spell itself lands after');
+    eq(g.players[1].life, 40 - 14, '2026-12: 2 per grave card'); eq(g.players[0].deck.length, 7); eq(g.players[0].grave.length, 1, 'the spell itself lands after');
   });
 
   test('永劫の書: spells return to hand instead of grave', async function () {
@@ -188,10 +190,15 @@
     eq(T.names(g2.players[0].hand).sort().join(','), 'cycle_02,cycle_03,cycle_04');
   });
 
-  test('書喰らいの海魔: mills drawn×2', async function () {
-    const g = await T.sandbox({ p0: { hand: ['cycle_05', 'cycle_23'], mana: 9, deck: filler(3) }, p1: { deck: filler(6) } });
-    await play(g, 0, 'cycle_05'); await play(g, 0, 'cycle_23');
-    eq(g.players[1].deck.length, 2); eq(g.players[1].grave.length, 4);
+  test('書喰らいの海魔 (2026-12): 9/9 rush; discard X → the opponent discards X at random; turn end: 10 per 5 cards in both graves', async function () {
+    const pickTwo = function (spec, cands) { return spec.kind === 'option' ? cands[0].id : cands.slice(0, spec.kind === 'handCard' ? 2 : (spec.count || 1)); };
+    const g = await T.sandbox({ p0: { hand: ['cycle_23', 'cycle_05', 'cycle_05'], grave: filler(6), mana: 8, deck: filler(3), chooser: pickTwo }, p1: { hand: filler(3), deck: filler(5) } });
+    await play(g, 0, 'cycle_23');
+    eq(g.players[0].hand.length, 0, 'discarded both'); eq(g.players[1].hand.length, 1, 'opponent discarded 2');
+    eq(g.players[0].grave.length + g.players[1].grave.length, 10);
+    ok(g.getAttackers(0).some(function (a) { return a.defId === 'cycle_23'; }), 'rush');
+    await g.endTurn(0);
+    eq(g.players[1].life, 40 - 20, '10 grave cards → 2 × 10');
   });
 
   test('終わりなき頁: grave cards are playable like hand (no exile after)', async function () {
@@ -245,14 +252,16 @@
     eq(g2.players[0].manaGainedThisTurn, 2, 'drew 2 at turn start → +2');
   });
 
-  test('コンボ 山札切れ勝ち: big draw turn, 書喰らいの海魔 mills the rest → opponent decks out at their draw', async function () {
-    const g = await T.sandbox({ p0: { hand: ['cycle_17', 'cycle_23'], mana: 11, deck: filler(10) }, p1: { deck: filler(8), life: 300 } });
-    await play(g, 0, 'cycle_17'); // draw to 7 → drew 6
-    await play(g, 0, 'cycle_23'); // mill 12 ≥ 8
-    eq(g.players[1].deck.length, 0);
-    eq(g.winner, null, 'not yet: deck-out happens on failed draw');
+  test('コンボ 手札を流して海魔: 溢れ出す記憶 fills the hand, 書喰らいの海魔 throws it all away (and theirs), graves pay out at turn end', async function () {
+    const all = function (spec, cands) { return spec.kind === 'option' ? cands[0].id : spec.kind === 'handCard' ? cands.slice() : cands.slice(0, spec.count || 1); };
+    const g = await T.sandbox({ p0: { hand: ['cycle_17', 'cycle_23'], mana: 11, deck: filler(10), chooser: all }, p1: { hand: filler(5), deck: filler(8), life: 300 } });
+    await play(g, 0, 'cycle_17'); // draw to 7
+    await play(g, 0, 'cycle_23'); // discard 6 → they discard 5
+    eq(g.players[0].hand.length, 0); eq(g.players[1].hand.length, 0);
+    const graves = g.players[0].grave.length + g.players[1].grave.length;
+    ok(graves >= 10, 'graves ' + graves);
     await g.endTurn(0);
-    eq(g.winner, 0); eq(g.winReason, 'deckout');
+    eq(g.players[1].life, 300 - Math.floor(graves / 5) * 10);
   });
 
   test('コンボ 墓地を溜めて流す: 水鏡の占い fills grave, 大海嘯 hits and recycles', async function () {
@@ -260,14 +269,16 @@
     await play(g, 0, 'cycle_08'); await play(g, 0, 'cycle_08');
     eq(g.players[0].grave.length, 10);
     await play(g, 0, 'cycle_20');
-    eq(g.players[1].life, 30); eq(g.players[0].deck.length, 12);
+    eq(g.players[1].life, 20, '10 grave cards ×2'); eq(g.players[0].deck.length, 12);
   });
 
-  test('コンボ 不死鳥と水竜: 流転の水竜 revives a legend monster from grave (onSummon fires)', async function () {
-    const g = await T.sandbox({ p0: { hand: ['cycle_15'], grave: ['accel_24'], mana: 6 } });
-    g.players[0].manaGainedThisTurn = 4;
-    await play(g, 0, 'cycle_15');
-    ok(byDef(g.players[0].board, 'accel_24'));
-    eq(g.players[1].life, 36, 'revived 焔帝竜 onSummon dealt mana gained this turn');
+  test('コンボ 水鏡と水竜: 水鏡の占い mills 4 with 流転の水竜 out → 4 + 1 draws, never drawing the cards being looked at', async function () {
+    const g = await T.sandbox({ p0: { hand: ['cycle_08'], board: ['cycle_15'], mana: 1, deck: filler(12) } });
+    const looked = g.players[0].deck.slice(0, 5).map(function (c) { return c.uid; }); // index 0 = top
+    await play(g, 0, 'cycle_08');
+    eq(g.players[0].hand.length, 1 + 4 + 1, 'kept 1, drew 4 for the milled cards and 1 for the spell');
+    eq(g.players[0].deck.length, 12 - 5 - 5);
+    const handUids = g.players[0].hand.map(function (c) { return c.uid; });
+    eq(looked.filter(function (u) { return handUids.indexOf(u) >= 0; }).length, 1, 'only the kept card came from the looked-at five');
   });
 })(globalThis.G);

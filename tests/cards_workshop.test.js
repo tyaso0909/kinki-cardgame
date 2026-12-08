@@ -108,15 +108,17 @@
     ok(mon(g, 0, 'doom_43'), 'milled 屍竜 came out');
   });
 
-  test('深海の語り部 (random 1 per draw, 5/turn) / 深海の書王 (2 per draw) / 書庫番の大梟 (draw per hand→grave, 3/turn)', async function () {
+  test('深海の語り部 (2026-12: random 2 per draw, no cap) / 深海の書王 (3 per draw) / 書庫番の大梟 (discarded from hand → onto the board, returns a spell)', async function () {
     const g = await T.sandbox({ p0: { board: ['cycle_39', 'cycle_42'], deck: filler(10) }, p1: { board: [{ id: 'tx_big', hp: 20 }], deck: filler(5) } });
     const c = g.makeCtx(0, null);
     await c.draw(7);
-    eq(g.players[1].life, 40 - 14, '書王: 2 per draw');
-    eq(mon(g, 1, 'tx_big').damage, 5, '語り部: 5 per turn');
-    const g2 = await T.sandbox({ p0: { board: ['cycle_40'], hand: filler(5), deck: filler(10, 'tx_vanilla') }, p1: { deck: filler(5) } });
-    await g2.makeCtx(0, null).discard(g2.players[0].hand.slice(0, 4));
-    eq(g2.players[0].hand.length, 1 + 3, '大梟: 3 draws max');
+    eq(g.players[1].life, 40 - 21, '書王: 3 per draw');
+    eq(mon(g, 1, 'tx_big').damage, 14, '語り部: 2 per draw, no cap');
+    const g2 = await T.sandbox({ p0: { hand: ['cycle_40'].concat(filler(2)), grave: ['basic_01'], deck: filler(10, 'tx_vanilla') }, p1: { deck: filler(5) } });
+    await g2.makeCtx(0, null).discard([byDef(g2.players[0].hand, 'cycle_40')]);
+    const owl = mon(g2, 0, 'cycle_40');
+    ok(owl, '大梟 came onto the board'); ok(g2.hasKeyword(owl, 'guard'));
+    ok(byDef(g2.players[0].hand, 'basic_01'), 'a spell came back from the grave');
   });
 
   test('守護竜アーケン: free cost≤5 dragon from hand; my dragons get 守護 (and attackers must hit them)', async function () {
@@ -204,15 +206,16 @@
     eq(g.players[0].chain, 4, 'carried into my turn');
   });
 
-  test('雷を纏う一角獣 (+chain/+chain) / 鎖竜ボルト (cost −chain, 1 per card)', async function () {
+  test('雷を纏う一角獣 (+chain/+chain) / 鎖竜ボルト (2026-12: cost −1 per card played this battle, 3 per card, ward + double)', async function () {
     const g = await T.sandbox({ p0: { hand: ['chain_41', 'chain_42', 'basic_01'], chain: 4, mana: 20 }, p1: { deck: filler(5) } });
     await play(g, 0, 'chain_41');
     eq(g.atkOf(mon(g, 0, 'chain_41')), 5, 'chain 5 after playing it');
-    eq(g.costOf(0, byDef(g.players[0].hand, 'chain_42')), 2);
+    eq(g.costOf(0, byDef(g.players[0].hand, 'chain_42')), 7 - 1, 'one card played this battle');
     await play(g, 0, 'chain_42');
+    ok(g.hasKeyword(mon(g, 0, 'chain_42'), 'double'));
     const life = g.players[1].life;
     await play(g, 0, 'basic_01');
-    ok(g.players[1].life <= life - 1, 'ボルト pings');
+    ok(g.players[1].life <= life - 3, 'ボルト: 3 per card');
   });
 
   // ---------------------------------------------------------------- time
@@ -249,16 +252,17 @@
     ok(byDef(g.players[0].timed, 'time_39'), 'and it waits again');
   });
 
-  test('年老いた大魔導士: 5 ×2 per turn, re-placed per firing (1→2→4); 時告げの鐘撞き counts every firing', async function () {
-    const g = await T.sandbox({ p0: { hand: ['time_42'], board: ['time_40'], mana: 7, deck: filler(10) }, p1: { life: 200, deck: filler(10) } });
+  test('年老いた大魔導士 (2026-12): 10 per turn, re-placed once per firing; 5 to a random enemy monster per firing; 時告げの鐘撞き counts every firing', async function () {
+    const g = await T.sandbox({ p0: { hand: ['time_42'], board: ['time_40'], mana: 7, deck: filler(10) }, p1: { life: 200, board: [{ id: 'tx_big', hp: 20 }], deck: filler(10) } });
     await play(g, 0, 'time_42');
     eq(countDef(g.players[0].timed, 'time_tok01'), 1);
     await g.endTurn(0); await g.endTurn(1);
-    eq(g.players[1].life, 200 - (10 + 4), '1 timer × 2 (5) + bell 2 × 2');
-    eq(countDef(g.players[0].timed, 'time_tok01'), 2);
+    eq(g.players[1].life, 200 - (10 + 2), 'timer 10 + bell 2');
+    eq(mon(g, 1, 'tx_big').damage, 5, '5 to a random enemy monster');
+    eq(countDef(g.players[0].timed, 'time_tok01'), 1, 're-placed, no longer doubling');
     await g.endTurn(0); await g.endTurn(1);
-    eq(g.players[1].life, 200 - 14 - 28);
-    eq(countDef(g.players[0].timed, 'time_tok01'), 4);
+    eq(g.players[1].life, 200 - 12 - 12);
+    eq(countDef(g.players[0].timed, 'time_tok01'), 1);
     ok(!g.players[0].grave.some(function (c) { return c.defId === 'time_tok01'; }), 'the timed spell never goes to the grave');
   });
 

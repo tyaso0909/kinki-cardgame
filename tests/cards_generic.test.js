@@ -85,12 +85,13 @@
     eq(g.status(1, 'handRevealed'), true);
   });
 
-  test('消滅の光 exiles a phoenix for good (no return to hand); 墓地清め exiles grave', async function () {
+  test('消滅の光 (2026-12: cost 1, destroys — a phoenix comes back) / 墓地清め exiles grave', async function () {
     const g = await T.sandbox({ p0: { hand: ['gen_04', 'gen_05'], mana: 5 }, p1: { board: ['tc_phoenix'], grave: ['tc_bolt', 'tc_spark'] } });
+    eq(g.costOf(0, byDef(g.players[0].hand, 'gen_04')), 1);
     await play(g, 0, 'gen_04', { targets: [g.players[1].board[0].uid] });
-    eq(g.players[1].board.length, 0); eq(g.players[1].hand.length, 0, 'onLeave return beaten by exile'); eq(g.players[1].exile.length, 1);
+    eq(g.players[1].board.length, 0); eq(g.players[1].hand.length, 1, 'destroyed, not exiled: onLeave returns it'); eq(g.players[1].exile.length, 0);
     await play(g, 0, 'gen_05');
-    eq(g.players[1].grave.length, 0); eq(g.players[1].exile.length, 3);
+    eq(g.players[1].grave.length, 0); eq(g.players[1].exile.length, 2);
   });
 
   test('霧払いの風 clears phantoms only', async function () {
@@ -164,11 +165,12 @@
     await play(g, 1, 'tc_bolt'); eq(g.players[0].life, 36);
   });
 
-  test('簒奪の儀 steals an enemy monster (incl. bossOnly) and it can attack next turn', async function () {
+  test('簒奪の儀 (2026-12): destroys an enemy monster (incl. bossOnly) and puts a 朧 of it on my side, which can attack next turn', async function () {
     const g = await T.sandbox({ p0: { hand: ['gen_18'], mana: 5, deck: deck(3) }, p1: { board: ['boss1_01'], deck: deck(3) } });
     await play(g, 0, 'gen_18', { targets: [g.players[1].board[0].uid] });
     eq(g.players[0].board.length, 1); eq(g.players[1].board.length, 0);
-    eq(g.players[0].board[0].defId, 'boss1_01'); eq(g.players[0].board[0].stolenFrom, 1);
+    eq(g.players[0].board[0].defId, 'boss1_01'); ok(g.players[0].board[0].oboro, 'an 朧');
+    ok(g.players[0].board[0].stolenFrom === null || g.players[0].board[0].stolenFrom === undefined, 'not a stolen card');
     await g.endTurn(0); await g.endTurn(1);
     ok(g.getAttackers(0).length === 1, 'stolen monster can attack');
   });
@@ -276,7 +278,7 @@
     eq(g.status(1, 'noSpecialWin'), true, 'lasts the whole battle');
   });
 
-  test('世界の再創造 resets board/hand/grave/crests/field for both; life & curse unchanged; maxMana 5; 5 cards each', async function () {
+  test('世界の再創造 (2026-12): everything back into its owner\u2019s deck; 5 cards and +5 mana each; maxMana, life & curse unchanged', async function () {
     const g = await T.sandbox({ field: 'gen_12', fieldOwner: 1,
       p0: { hand: ['gen_30', 'tc_bolt'], board: ['tc_vanilla'], crests: ['tc_crest'], grave: ['tc_spark'], mana: 12, maxMana: 12, life: 25, curse: 4, deck: deck(8) },
       p1: { hand: ['tc_bolt'], board: ['tc_phoenix'], phantoms: ['tc_vanilla'], crests: ['tc_taboo_crest'], grave: ['tc_spark', 'tc_spark'], life: 100, curse: 9, deck: deck(8) } });
@@ -285,14 +287,15 @@
     [0, 1].forEach(function (i) {
       const p = g.players[i];
       eq(p.board.length, 0, 'board ' + i); eq(p.phantoms.length, 0); eq(p.crests.length, 0, 'crests ' + i); eq(p.grave.length, 0, 'grave ' + i);
-      eq(p.hand.length, 5, 'hand ' + i); eq(p.maxMana, 5, 'maxMana ' + i); eq(p.deck.length, 3);
+      eq(p.hand.length, 5, 'hand ' + i); eq(p.exile.length, 0, 'nothing exiled ' + i);
     });
     eq(g.field, null);
+    eq(g.players[0].maxMana, 12); eq(g.players[1].maxMana, 9);
+    eq(g.players[0].deck.length, 8 + 5 - 5, 'own 8 + bolt, vanilla, crest, spark, the spell itself − 5 drawn');
+    eq(g.players[1].deck.length, 8 + 6 - 5, 'their 8 + bolt, phoenix, taboo crest, 2 sparks, the field − 5 (the phantom vanished)');
     eq(g.players[0].life, 25); eq(g.players[1].life, 100); eq(g.players[0].curse, 4); eq(g.players[1].curse, 9);
-    eq(g.players[0].mana, 5, 'current mana capped at 5');
-    ok(g.players[0].exile.length >= 5, 'own cards exiled incl. the spell itself: ' + g.players[0].exile.length);
-    ok(byDef(g.players[0].exile, 'gen_30'), 'spell itself exiled');
-    ok(byDef(g.players[1].exile, 'tc_phoenix') && !byDef(g.players[1].hand, 'tc_phoenix'), 'phoenix exiled, not returned');
-    ok(byDef(g.players[1].exile, 'tc_taboo_crest'), 'taboo crest exiled');
+    eq(g.players[0].mana, 12 - 7 + 5, 'paid 7, then +5');
+    const all1 = g.players[1].hand.concat(g.players[1].deck);
+    ok(byDef(all1, 'tc_phoenix') && !byDef(g.players[1].board, 'tc_phoenix'), 'the phoenix went back into the deck (or was drawn), not onto the board');
   });
 })(globalThis.G = globalThis.G || {});

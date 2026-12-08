@@ -31,7 +31,7 @@
     const names = ['雷鳴の子狐', '放電する精霊', '帯電の騎士', '嵐を呼ぶ巫女', '火花', '静電気', '雷撃の連打', '迅雷の閃き', '稲光の導線', '避雷針',
       '雷雲の封印', '雷紋の印', '嵐の蓄電器', '雷鳴の大鷲', '嵐の大精霊', '閃光の双刃', '天雷の裁き', '逆流する稲妻', '雷神の太鼓', '雷鳴の高原',
       '嵐の写し身', '雷帝', '終わらぬ雷雲', '万雷の巫女', '世界を貫く雷'];
-    const costs = [0, 1, 3, 2, 0, 0, 1, 0, 1, 2, 2, 2, 1, 4, 5, 2, 3, 2, 3, 2, 2, 6, 4, 3, 6];
+    const costs = [0, 1, 3, 2, 0, 0, 1, 0, 1, 2, 2, 2, 1, 3, 5, 2, 3, 2, 3, 2, 2, 6, 4, 3, 6];
     const rar = ['common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common',
       'rare', 'rare', 'rare', 'rare', 'rare', 'rare', 'rare', 'legend', 'legend', 'legend', 'legend', 'taboo'];
     IDS.forEach(function (id, i) {
@@ -123,11 +123,15 @@
     await g2.endTurn(0); eq(g2.players[0].hand.length, 0);
   });
 
-  test('雷鳴の大鷲 pings an enemy monster per card played', async function () {
-    const g = await T.sandbox({ p0: { hand: ['tb_zero', 'tb_zero', 'tb_zero'], board: ['chain_14'], mana: 3 }, p1: { board: ['tb_vanilla'] } });
-    await play(g, 0, 'tb_zero'); await play(g, 0, 'tb_zero');
+  test('雷鳴の大鷲 (2026-12): cost 3, draws 1 on summon, 2 to a random enemy monster per card played', async function () {
+    const g = await T.sandbox({ p0: { hand: ['chain_14', 'tb_zero', 'tb_zero'], mana: 3, deck: deck(3) }, p1: { board: [{ id: 'tb_vanilla', hp: 4 }] } });
+    const before = g.players[0].hand.length;
+    await play(g, 0, 'chain_14');
+    eq(g.players[0].hand.length, before - 1 + 1, 'drew 1 on summon');
+    eq(g.players[1].board[0].damage, 0, 'its own summon is not a later card');
+    await play(g, 0, 'tb_zero');
     eq(g.players[1].board[0].damage, 2);
-    await play(g, 0, 'tb_zero'); eq(g.players[1].board.length, 0, '3 hp monster dies');
+    await play(g, 0, 'tb_zero'); eq(g.players[1].board.length, 0, '4 hp monster dies after 2 cards');
   });
 
   test('閃光の双刃: two attacks when chain ≥5', async function () {
@@ -150,10 +154,13 @@
     ok(byDef(g.players[0].grave, 'chain_07'), 'spell not played this turn stays');
   });
 
-  test('雷帝: chain×2 to face and all enemy monsters', async function () {
-    const g = await T.sandbox({ p0: { hand: ['chain_22'], mana: 10, chain: 2 }, p1: { board: ['tb_vanilla', 'tb_vanilla'], phantoms: ['tb_vanilla'] } });
+  test('雷帝 (2026-12): 6/6; +1 mana per 3 chain on summon; at my turn end chain×3 to face and all enemy monsters', async function () {
+    const g = await T.sandbox({ p0: { hand: ['chain_22'], mana: 10, chain: 2, deck: deck(3) }, p1: { board: ['tb_vanilla', 'tb_vanilla'], phantoms: ['tb_vanilla'], deck: deck(3) } });
     await play(g, 0, 'chain_22');
-    eq(g.players[1].life, 34, 'chain 3 ×2 = 6'); eq(g.players[1].board.length, 0); eq(g.players[1].phantoms.length, 0);
+    eq(g.players[0].mana, 10 - 6 + 1, 'chain 3 → +1');
+    eq(g.players[1].life, 40, 'nothing on summon'); eq(g.players[1].board.length, 2);
+    await g.endTurn(0);
+    eq(g.players[1].life, 31, 'chain 3 ×3 = 9'); eq(g.players[1].board.length, 0); eq(g.players[1].phantoms.length, 0);
   });
 
   test('終わらぬ雷雲: choose mana or draw per card', async function () {
@@ -192,10 +199,12 @@
     await play(g, 0, CRUCIBLE);
     ['chain_22', 'chain_15', 'chain_14', 'chain_04', 'chain_16'].forEach(function (id) { eq(g.costOf(0, byDef(g.players[0].hand, id)), 0, id + ' free'); });
     await play(g, 0, 'chain_04'); await play(g, 0, 'chain_16'); await play(g, 0, 'chain_15'); await play(g, 0, 'chain_14');
-    await play(g, 0, 'chain_22'); // chain 6 → 12 face dmg
-    eq(g.players[1].life, 28);
+    await play(g, 0, 'chain_22'); // chain 6 → +2 mana (2026-12: no damage on summon)
+    eq(g.players[1].life, 40);
     await play(g, 0, 'chain_17'); // chain 7 → 21
-    eq(g.players[1].life, 7);
+    eq(g.players[1].life, 19);
+    await g.endTurn(0); // 雷帝: chain 7 ×3 = 21
+    eq(g.winner, 0);
   });
 
   test('コンボ 巫女と写し身: chain doubled, 嵐の写し身 makes 天雷の裁き fire chainOf times', async function () {
