@@ -897,3 +897,11 @@ html[data-theme="light"] .bt-actions .bt-allout b { color: #8f1f16; }
   .bt-actions:has(.bt-allout, .bt-loop, .bt-relic-ab) .bt-logbtn { display: none; }
   .bt-actions .bt-allout { padding-left: 10px; padding-right: 10px; }
 }
+
+/* 2026-12 縦画面の見直し（試作）: 相手の名前は省略せず全部出す（名前の下にライフの2段） */
+@media (max-width: 1023px) {
+  .bt-strip.enemy { min-height: 52px; align-items: center; }
+  .bt-strip.enemy .bt-face { flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding-top: 2px; padding-bottom: 2px; }
+  .bt-strip.enemy .bt-name { max-width: none; white-space: normal; overflow: visible; line-height: 1.25; }
+  .bt-strip.enemy .bt-life { width: 100%; }
+}
