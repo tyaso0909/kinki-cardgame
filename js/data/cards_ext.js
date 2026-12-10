@@ -128,11 +128,11 @@
       effects: { onSummon: Fx.phantomOfSelf(1) } },
     // ---- 連鎖
     { id: 'chain_26', name: '天穿つ雷霆竜', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'legend',
-      // 2026-12 工房の調整: 12/12・貫通、軽減は「この戦闘中に使ったカード1枚につき-1」
-      cost: 8, atk: 12, hp: 12, keywords: ['rush', 'double', 'pierce'], tags: ['dragon', 'finisher'],
-      text: '12/12。速攻・連撃・貫通。この戦闘中に自分が使ったカード1枚につき、このカードのコスト-1',
+      // 2026-12 工房の調整: 12/12・貫通。2026-12-10: 軽減はキーワード「蓄積」（手札にある間に使った枚数）
+      cost: 8, atk: 12, hp: 12, keywords: ['rush', 'double', 'pierce', 'accumulate'], tags: ['dragon', 'finisher'],
+      text: '12/12。速攻・連撃・貫通・蓄積',
       flavor: '空に穴が開いた日は、雨が降らない。',
-      effects: { costMod: function (ctx) { return -(ctx.me.stats.cardsPlayed || 0); } } },
+      effects: {} },
     { id: 'chain_27', name: '迅雷の獅子', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'rare',
       cost: 4, atk: 4, hp: 2, keywords: ['rush'], tags: ['finisher'],
       text: '4/2。速攻。常在：自分がカードを使うたび、ターン終了まで攻撃力+1',

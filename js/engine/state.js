@@ -172,6 +172,7 @@
 
   // Remove inst from whatever zone it is in. Returns true if removed.
   Game.prototype.removeFromZone = function (inst) {
+    if (inst.zone === 'hand') inst.accum = 0; // 蓄積: 手札を離れたら数え直し
     if (inst.zone === 'field') {
       if (this.field === inst) { this.field = null; this.fieldOwner = null; inst.zone = 'limbo'; return true; }
       return false;

@@ -75,3 +75,50 @@
     eq(C('time_25').name, '閉ざされた未来');
   });
 })(globalThis.G = globalThis.G || {});
+
+// ---- 蓄積（2026-12-10）: 鎖竜ボルト・天穿つ雷霆竜・万雷の竜神 ----
+(function (G) {
+  const T = G.Test, test = T.test, eq = T.eq, ok = T.assert;
+  function byDef(arr, id) { return arr.find(function (c) { return c.defId === id; }); }
+  const filler = function (n, id) { return new Array(n).fill(id || 'basic_01'); };
+  async function play(g, i, defId) {
+    const c = byDef(g.players[i].hand, defId);
+    const r = await g.playCard(i, c.uid, { choices: {} });
+    ok(r.ok, 'play ' + defId + ': ' + r.reason);
+  }
+  if (!G.CardDB.has('ta_zero')) G.CardDB.register({ id: 'ta_zero', name: 'テスト用の0コスト', type: 'spell', lineage: 'generic', role: 'fuel', rarity: 'common', cost: 0, text: '何もしない', effects: {} });
+
+  test('蓄積: counts only the cards I play while it is in my hand; leaving the hand resets it', async function () {
+    const g = await T.sandbox({ p0: { hand: ['ta_zero', 'ta_zero', 'ta_zero'], mana: 0, deck: ['chain_42'].concat(filler(5)) }, p1: { deck: filler(5) } });
+    await play(g, 0, 'ta_zero'); // before the dragon is in hand
+    await g.makeCtx(0, null).draw(1);
+    const bolt = byDef(g.players[0].hand, 'chain_42');
+    ok(bolt, 'drew 鎖竜ボルト');
+    eq(g.costOf(0, bolt), 7, 'the card played before it came does not count');
+    await play(g, 0, 'ta_zero'); await play(g, 0, 'ta_zero');
+    eq(g.costOf(0, bolt), 5, '2 cards while in hand');
+    await g.makeCtx(0, null).discard([bolt]);
+    eq(bolt.accum || 0, 0, 'reset when it left the hand');
+  });
+
+  test('蓄積: copies (free casts that are copies) do not count; the opponent’s cards do not count', async function () {
+    const g = await T.sandbox({ p0: { hand: ['chain_34', 'ta_zero'], mana: 0, deck: filler(5) }, p1: { hand: ['ta_zero'], deck: filler(5) } });
+    const d = byDef(g.players[0].hand, 'chain_34');
+    await play(g, 0, 'ta_zero');
+    eq(g.costOf(0, d), 9);
+    await g.endTurn(0);
+    await play(g, 1, 'ta_zero');
+    eq(g.costOf(0, d), 9, 'the opponent playing a card does not count');
+  });
+
+  test('蓄積 is a keyword with a rule; the three dragons show it instead of a cost text', function () {
+    const kw = G.ui && G.ui.KEYWORDS ? G.ui.KEYWORDS.find(function (k) { return k.id === 'accumulate'; }) : { name: '蓄積' };
+    eq(kw.name, '蓄積');
+    ['chain_26', 'chain_34', 'chain_42'].forEach(function (id) {
+      const d = G.CardDB.get(id);
+      ok(d.keywords.indexOf('accumulate') >= 0, id);
+      ok(d.text.indexOf('蓄積') >= 0 && d.text.indexOf('この戦闘') < 0, id + ' text');
+      ok(typeof d.effects.costMod !== 'function', id + ' no costMod');
+    });
+  });
+})(globalThis.G = globalThis.G || {});

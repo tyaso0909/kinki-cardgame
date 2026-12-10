@@ -284,11 +284,11 @@
         if (n > 0 && ctx.game.isInPlay(ctx.card)) await ctx.buff(ctx.card, { atk: n, hp: n });
       } } },
     { id: 'chain_42', name: '鎖竜ボルト', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'rare',
-      // 2026-12 工房の調整: 連撃を追加、軽減は「この戦闘中に使ったカード1枚につき-1」、使うたび3ダメージ
-      cost: 7, atk: 9, hp: 9, keywords: ['ward', 'double'], tags: ['dragon', 'finisher'],
-      text: '9/9。加護・連撃。この戦闘中に自分が使ったカード1枚につき、このカードのコスト-1。常在：自分がカードを使うたび、相手に3ダメージを与える',
+      // 2026-12 工房の調整: 連撃を追加、使うたび3ダメージ。2026-12-10: 軽減はキーワード「蓄積」（手札にある間に使った枚数）
+      cost: 7, atk: 9, hp: 9, keywords: ['ward', 'double', 'accumulate'], tags: ['dragon', 'finisher'],
+      text: '9/9。加護・連撃・蓄積。常在：自分がカードを使うたび、相手に3ダメージを与える',
       flavor: '何人も私を縛ることはできない',
-      effects: { costMod: function (ctx) { return -(ctx.me.stats.cardsPlayed || 0); }, onCardPlayed: Fx.dmgOpp(3) } },
+      effects: { onCardPlayed: Fx.dmgOpp(3) } },
 
     // ================================================================ 時間
     { id: 'time_36', name: '投資の指南書', type: 'spell', lineage: 'time', role: 'engine', rarity: 'rare',

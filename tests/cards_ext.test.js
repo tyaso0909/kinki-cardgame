@@ -131,11 +131,13 @@
     ok(ph && ph.keywords.indexOf('guard') >= 0); ok(g.hasKeyword(mon(g, 0, 'copy_27'), 'guard'));
   });
 
-  test('天穿つ雷霆竜 (2026-12): 12/12; cost −1 per card played this battle; rush + double + pierce', async function () {
+  test('天穿つ雷霆竜 (2026-12-10): 12/12; 蓄積 (−1 per card played while in hand); rush + double + pierce', async function () {
     const g = await T.sandbox({ p0: { hand: ['chain_26'], mana: 0, maxMana: 0, deck: filler(3) } });
     const d = byDef(g.players[0].hand, 'chain_26');
     eq(g.costOf(0, d), 8);
     g.players[0].stats.cardsPlayed = 8;
+    eq(g.costOf(0, d), 8, 'cards played before it came to hand do not count');
+    d.accum = 8;
     eq(g.costOf(0, d), 0);
     await play(g, 0, 'chain_26');
     const m = mon(g, 0, 'chain_26');

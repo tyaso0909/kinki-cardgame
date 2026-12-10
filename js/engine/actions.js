@@ -218,7 +218,7 @@
   P.shuffleHandIntoDeck = function (who) {
     const p = this.who(who);
     const n = p.hand.length;
-    while (p.hand.length) { const c = p.hand.pop(); c.zone = 'deck'; p.deck.push(c); }
+    while (p.hand.length) { const c = p.hand.pop(); c.zone = 'deck'; c.accum = 0; p.deck.push(c); }
     this.game._ver++;
     this.shuffleDeck(p);
     return n;

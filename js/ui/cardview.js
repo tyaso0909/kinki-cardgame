@@ -98,6 +98,7 @@
     { id: 'pierce', name: '貫通', rule: 'モンスターを攻撃して倒したとき、余ったダメージを相手のライフに与える' },
     { id: 'charge', name: '突進', rule: '出したターンでも、モンスターにだけ攻撃できる（相手のライフは狙えない）' },
     { id: 'lifesteal', name: '吸命', rule: 'このモンスターがダメージを与えると、同じだけ自分のライフが回復する' },
+    { id: 'accumulate', name: '蓄積', rule: '手札にある間に自分がカードを1枚使うたび、このカードのコスト-1（手札を離れると元に戻る）' },
   ];
   // Terms explained in the card detail when the rules text uses them (or the card itself is one).
   const TERMS = [

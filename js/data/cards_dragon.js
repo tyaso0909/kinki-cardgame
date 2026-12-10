@@ -149,10 +149,11 @@
       } } },
     { id: 'chain_34', name: '万雷の竜神', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: この戦闘中に使ったカード1枚につきコスト-1、ダメージは連鎖数×2
-      cost: 10, atk: 10, hp: 10, keywords: ['rush'], tags: ['dragon', 'finisher'],
-      text: '10/10。速攻。この戦闘で使ったカード1枚につきコスト-1。召喚時、連鎖数×2ダメージを相手と相手のモンスターすべてに',
+      // 2026-12-10: 軽減はキーワード「蓄積」に
+      cost: 10, atk: 10, hp: 10, keywords: ['rush', 'accumulate'], tags: ['dragon', 'finisher'],
+      text: '10/10。速攻・蓄積。召喚時、連鎖数×2ダメージを相手と相手のモンスターすべてに',
       flavor: '雷鳴の数だけ、神は大きくなる。',
-      effects: { costMod: function (ctx) { return -(ctx.me.stats.cardsPlayed || 0); }, onSummon: async function (ctx) {
+      effects: { onSummon: async function (ctx) {
         const n = ctx.chainOf(ctx.me) * 2;
         if (n > 0) await Fx.dmgOppAndBoard(n)(ctx);
       } } },

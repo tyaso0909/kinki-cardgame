@@ -153,6 +153,7 @@
     // chain / bookkeeping
     p.playedThisTurn.push(def.id);
     p.stats.cardsPlayed++;
+    this.bumpAccumulate(p);
     this.addLog(p.name + 'は' + def.name + 'を使った' + (from === 'grave' ? '（墓地から）' : '') + (finalCost ? '（コスト' + finalCost + '）' : ''));
     this.emit('cardPlayed', { who: pIdx, uid: inst.uid, defId: def.id, from: from, cost: finalCost, type: def.type });
     await ctx.addChain(1, p);
@@ -192,7 +193,7 @@
         const ctx = callerCtx || this.makeCtx(pIdx, copyInst);
         await ctx.addChain(1, p);
       }
-      if (!copyFlag) { p.playedThisTurn.push(def.id); p.stats.cardsPlayed++; }
+      if (!copyFlag) { p.playedThisTurn.push(def.id); p.stats.cardsPlayed++; this.bumpAccumulate(p); }
       await this.trigger('onCardPlayed', { card: copyInst, who: pIdx, isCopy: copyFlag, cost: 0, from: 'cast', def: def });
       if (def.type === 'spell') await this.trigger('onSpellPlayed', { card: copyInst, who: pIdx, isCopy: copyFlag, def: def });
       await this.resolveCard(copyInst, pIdx, { isCopy: copyFlag, choices: opts.choices, targets: opts.targets, exileAfter: opts.exileAfter, actAs: opts.actAs });

@@ -261,6 +261,8 @@
       cost += def.effects.costMod(this.makeCtx(p.idx, inst)) || 0;
     }
     cost += inst.costMod || 0;
+    // 蓄積 (accumulate, 2026-12-10): 手札にある間に自分が使ったカード1枚につきコスト-1
+    if (inst.zone === 'hand' && inst.accum && (inst.keywords || def.keywords || []).indexOf('accumulate') >= 0) cost -= inst.accum;
     cost += this.status(p.idx, 'costDelta') || 0;
     if (def.type === 'spell') cost += this.status(p.idx, 'spellCostDelta') || 0;
     if (def.type === 'spell' && p.nextSpellCostDelta) cost += p.nextSpellCostDelta;
@@ -379,6 +381,10 @@
       if (this.status(inst.owner, 'allCharge')) add('charge');
     }
     return out;
+  };
+  // 蓄積: a card was played → every card still in that player's hand counts one more (reset when it leaves the hand)
+  Game.prototype.bumpAccumulate = function (p) {
+    for (let i = 0; i < p.hand.length; i++) p.hand[i].accum = (p.hand[i].accum || 0) + 1;
   };
   Game.prototype.hasKeyword = function (inst, kw) {
     if (inst.keywords.indexOf(kw) >= 0) return true;
