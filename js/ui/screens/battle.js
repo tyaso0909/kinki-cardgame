@@ -59,6 +59,8 @@
       revealedHand: revealedEnemyHand(),                 // 魔封じの猫 / 危険察知の羅針盤
       // 2026-12 縦画面の見直し（試作）: スマホ縦ではマナを手札の上に、相手の山札・墓地は1つのボタンに、中央の帯は1行に
       manaByHand: !S.desktop, compactEnemy: !S.desktop, oneRowMid: !S.desktop,
+      // 敵のアイコン（試作）: 'strip' = 上端の名前の左 / 'board' = 相手の場の左上
+      enemyIconAt: !S.desktop ? (document.documentElement.dataset.eicon === 'c' ? 'board' : 'strip') : null,
     };
   }
   // Enemy hand cards the human may see: all of them while statuses.handRevealed is set (魔封じの猫),
@@ -289,6 +291,11 @@
       ui.toast('相手の手札：' + p.hand.length + '枚'); return;
     }
     if (zone === 'deck') { ui.toast(p.name + 'の山札：' + p.deck.length + '枚'); return; }
+    if (zone === 'enemyInfo') {
+      const edef = p.enemyDefId && G.EnemyDB.has(p.enemyDefId) ? G.EnemyDB.get(p.enemyDefId) : null;
+      ui.toast(p.name + (edef && edef.tier === 'boss' ? '（ボス）' : edef && edef.tier === 'elite' ? '（エリート）' : '') + '　ライフ ' + p.life + ' / ' + p.maxLife);
+      return;
+    }
     if (zone === 'enemyPiles') {
       // 相手の手札・山札・墓地・除外の一覧（縦画面の試作：上端の数字を1つのボタンにまとめたもの）
       const seen = revealedEnemyHand().length;

@@ -59,7 +59,8 @@
         h('span', { class: 'bt-mini facedown' }), h('b', { class: 't-num' }, String(p.hand.length)),
         seen ? h('small', { class: 'seen-tag' }, '見') : null,
         h('span', { class: 'more', 'aria-hidden': 'true' }, '…'));
-      return h('div', { class: 'bt-strip enemy' + (game.active === pIdx ? ' active' : '') }, face, mana, piles);
+      const icon = view.enemyIconAt === 'strip' ? enemyIcon(game, view) : null;
+      return h('div', { class: 'bt-strip enemy' + (icon ? ' has-icon' : '') + (game.active === pIdx ? ' active' : '') }, icon, face, mana, piles);
     }
     const counts = h('span', { class: 'bt-counts' },
       me ? null : h('button', { class: 'bt-handstack' + ((view.revealedHand || []).length ? ' seen' : ''), type: 'button', 'data-hand': '1', 'aria-label': '相手の手札 ' + p.hand.length + '枚' + ((view.revealedHand || []).length ? '（' + view.revealedHand.length + '枚が見えている）' : ''), onClick: () => view.onChip('enemyHand', null) },
@@ -73,6 +74,19 @@
         '除', h('b', { class: 't-num' }, String(p.exile.length))) : null);
 
     return h('div', { class: 'bt-strip' + (game.active === pIdx ? ' active' : '') }, face, me && view.manaByHand ? null : mana, counts);
+  }
+
+  // 敵のアイコン（2026-12 試作）: 系統の紋を背景に、モンスターの顔。縁の色で通常・エリート・ボス
+  function enemyIcon(game, view) {
+    const p = game.players[1];
+    const edef = p.enemyDefId && G.EnemyDB && G.EnemyDB.has(p.enemyDefId) ? G.EnemyDB.get(p.enemyDefId) : null;
+    const tier = edef && edef.tier ? edef.tier : 'normal';
+    const lin = view.enemyLineage || (edef && edef.lineage && edef.lineage[0]) || 'generic';
+    const label = { normal: '', elite: 'エリート', boss: 'ボス' }[tier] || '';
+    return h('button', { class: 'bt-eicon tier-' + tier + ' lin-' + lin, type: 'button', 'aria-label': p.name + (label ? '（' + label + '）' : ''), onClick: () => view.onChip('enemyInfo', null, 1) },
+      h('span', { class: 'bg' }, ui.lineageGlyph(lin, { class: 'mark' })),
+      ui.typeArt('monster', { class: 'face' }),
+      label ? h('span', { class: 'tier' }, label) : null);
   }
 
   // my mana, shown in the action bar right above the hand (2026-12 縦画面の見直し・試作)
@@ -184,6 +198,8 @@
     });
     if (!p.board.length && !p.phantoms.length) row.appendChild(h('span', { class: 'bt-empty' }, pIdx === 0 ? '自分の場' : '相手の場'));
     row.dataset.n = String(row.querySelectorAll('.bt-slot').length);
+    // 案C: 相手の場の左上に敵のアイコン（場の帯は横スクロールで切れるので、外側の包みに置く）
+    if (pIdx === 1 && view.enemyIconAt === 'board') return h('div', { class: 'bt-board-wrap has-icon' }, row, enemyIcon(game, view));
     return row;
   }
 
@@ -302,5 +318,5 @@
     return wrap;
   }
 
-  ui.battleHud = { strip, zones, board, mid, hand, logPanel, reasonText, nameOf, defOf, lineageOf, manaGem };
+  ui.battleHud = { strip, zones, board, mid, hand, logPanel, reasonText, nameOf, defOf, lineageOf, manaGem, enemyIcon };
 })(globalThis.G = globalThis.G || {});
