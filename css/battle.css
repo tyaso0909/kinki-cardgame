@@ -908,3 +908,16 @@ html[data-theme="light"] .bt-actions .bt-allout b { color: #8f1f16; }
   .bt-strip.enemy .bt-name { max-width: none; white-space: normal; overflow: visible; line-height: 1.25; }
   .bt-strip.enemy .bt-life { width: 100%; }
 }
+
+/* ---------- 攻撃できるカードを分かりやすく（2026-12-10 案B） ----------
+   攻撃できるカードの下に「⚔ 攻撃」の札。自分の番なのにまだ攻撃できないカード（出たばかりなど）は暗くして「zZ」 */
+.bt-board .card.can-act::after {
+  content: "⚔ 攻撃"; width: auto; height: auto; bottom: -11px; padding: 1px 8px; border-radius: 999px;
+  font-family: var(--font-title); font-size: 11px; line-height: 1.5; letter-spacing: 0.1em; white-space: nowrap;
+  color: #2a1d05; background: var(--chain); box-shadow: 0 0 8px color-mix(in srgb, var(--chain) 70%, transparent); z-index: 3;
+}
+.bt-board .card.not-ready { filter: brightness(.78) saturate(.75); }
+.bt-board .card.not-ready::after {
+  content: "zZ"; position: absolute; right: 6px; top: 34%; font-family: var(--font-title); font-size: 15px; font-weight: 700;
+  color: #cfd8ff; text-shadow: 0 0 6px #4b5bb0; opacity: .9; z-index: 3; pointer-events: none;
+}

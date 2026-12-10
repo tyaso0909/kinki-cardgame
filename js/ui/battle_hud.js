@@ -164,6 +164,8 @@
     });
     if (view.isHighlighted(inst.uid)) el.classList.add('hl');
     if (canAct) el.classList.add('can-act');
+    // 自分の番なのに、まだ攻撃できない（出たばかり・攻撃できない効果など）。攻撃済み（spent）とは別
+    else if (inst.owner === 0 && game.active === 0 && game.phase === 'main' && inst.attacksLeft > 0) el.classList.add('not-ready');
     if (inst.attacksLeft <= 0 && game.active === inst.owner) el.classList.add('spent');
     if (def && def.keywords && def.keywords.indexOf('guard') >= 0) el.classList.add('is-guard');
     kwBadges(el, inst);
