@@ -832,3 +832,68 @@ html[data-theme="light"] .bt-actions .bt-allout b { color: #8f1f16; }
   background: var(--taboo, #c23a6b); color: #fff3f7; pointer-events: none;
 }
 
+
+/* ---------- 2026-12 縦画面の見直し（試作）: 手札はそのまま、それ以外を組み替える ---------- */
+@media (max-width: 1023px) {
+  /* 場：横いっぱいの「場」の帯にして、枚数が少ないほどカードを大きく */
+  .bt-board {
+    margin: 0 var(--sp-h);
+    min-height: 128px;
+    align-items: center;
+    border-radius: var(--radius-l);
+    background: color-mix(in srgb, var(--surface) 38%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  }
+  .bt-board.enemy { align-items: center; background: color-mix(in srgb, var(--seal) 7%, color-mix(in srgb, var(--surface) 30%, transparent)); }
+  .bt-board .card.size-s { --cw: 70px; }
+  .bt-board[data-n="1"] .card.size-s, .bt-board[data-n="2"] .card.size-s, .bt-board[data-n="3"] .card.size-s { --cw: 92px; }
+  .bt-board[data-n="4"] .card.size-s { --cw: 80px; }
+  .bt-empty { border: none; min-height: 0; letter-spacing: 0.4em; opacity: .8; }
+  /* 場の帯は空いた高さいっぱいに広げる（上下の大きな空白をなくす） */
+  .bt-enemy { justify-content: flex-start; gap: 6px; }
+  .bt-me { justify-content: flex-start; gap: 6px; }
+  .bt-enemy-board, .bt-my-board { flex: 1 1 auto; display: flex; min-height: 0; }
+  .bt-enemy-board > .bt-board, .bt-my-board > .bt-board { flex: 1 1 auto; margin-top: 0; }
+
+  /* 相手の上端：名前・ライフ・マナ＋カードの山を1つのボタンに */
+  .bt-enemypiles { gap: 4px; }
+  .bt-enemypiles .more { color: var(--ink-dim); font-size: var(--fs-s); line-height: 1; margin-left: 1px; }
+
+  /* 中央の帯：1行（ターン｜フィールド｜危険度｜連鎖） */
+  .bt-mid.one-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    padding: 4px var(--sp-h);
+  }
+  .bt-turnbox { display: grid; justify-items: center; line-height: 1.1; min-width: 38px; flex: none; }
+  .bt-turnbox .tn { font-size: var(--fs-s); color: var(--ink-dim); }
+  .bt-turnbox .who { font-family: var(--font-title); font-size: var(--fs-xs); letter-spacing: 0.08em; }
+  .bt-turnbox.theirs .who { color: var(--seal); }
+  .bt-turnbox .streak { font-size: 10px; color: var(--time); }
+  .bt-mid.one-row .bt-field { flex: 0 1 92px; min-width: 0; min-height: 32px; padding: 0 6px; font-size: var(--fs-xs); }
+  .bt-mid.one-row .bt-field small { display: none; }
+  .bt-mid.one-row .bt-field.none { flex-basis: 96px; letter-spacing: 0; white-space: nowrap; font-size: 11px; }
+  .bt-mid.one-row .bt-hazard { flex: 1 1 auto; position: relative; }
+  .bt-mid.one-row .bt-hazard .hlabel { letter-spacing: 0.05em; }
+  .bt-mid.one-row .bt-hazard .bt-ribbon { position: absolute; left: 0; top: -12px; font-size: 9px; padding: 0 6px; letter-spacing: 0.2em; }
+  .bt-mid.one-row .bt-chain { flex: none; }
+
+  /* マナ：手札のすぐ下、ターン終了の左 */
+  .bt-managem { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 4px; min-height: 40px; border-radius: 999px;
+    background: color-mix(in srgb, var(--cycle) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--cycle) 55%, transparent); color: var(--cycle); }
+  .bt-managem .gem { display: inline-flex; align-items: baseline; justify-content: center; min-width: 46px; height: 32px; padding: 6px 8px 0; box-sizing: border-box; border-radius: 999px;
+    background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--cycle) 60%, white 25%), color-mix(in srgb, var(--cycle) 70%, #0b0912)); color: #fff; }
+  .bt-managem .gem b { font-size: var(--fs-l, 20px); line-height: 1; }
+  .bt-managem .gem small { font-size: 10px; opacity: .85; margin-left: 1px; }
+  .bt-managem .pips { display: inline-grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: 2px; }
+  .bt-managem .pips i { width: 6px; height: 10px; border-radius: 2px; background: color-mix(in srgb, var(--cycle) 22%, transparent); border: 1px solid color-mix(in srgb, var(--cycle) 55%, transparent); }
+  .bt-managem .pips i.on { background: var(--cycle); box-shadow: 0 0 5px color-mix(in srgb, var(--cycle) 70%, transparent); }
+  .bt-managem.empty .gem { filter: saturate(.3) brightness(.7); }
+  .bt-actions .bt-end { min-width: 96px; }
+  /* 下の列が混む（一斉攻撃・ループ・遺物のボタンが出る）ときは、マナは数字だけにする */
+  .bt-actions:has(.bt-allout, .bt-loop, .bt-relic-ab) .bt-managem { padding: 0; background: none; border: none; }
+  .bt-actions:has(.bt-allout, .bt-loop, .bt-relic-ab) .bt-managem .pips { display: none; }
+  .bt-actions:has(.bt-allout, .bt-loop, .bt-relic-ab) .bt-logbtn { display: none; }
+  .bt-actions .bt-allout { padding-left: 10px; padding-right: 10px; }
+}

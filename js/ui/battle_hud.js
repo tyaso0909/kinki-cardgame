@@ -51,6 +51,16 @@
       h('span', { class: 'pips' }, manaPips),
       h('span', { class: 't-num' }, h('b', null, String(p.mana)), h('small', null, '/' + p.maxMana)));
 
+    // 2026-12 縦画面の見直し（試作）: 相手の山札・墓地・除外は1つのボタンにまとめ、タップで一覧を開く
+    if (!me && view.compactEnemy) {
+      const seen = (view.revealedHand || []).length;
+      const piles = h('button', { class: 'bt-handstack bt-enemypiles' + (seen ? ' seen' : ''), type: 'button', 'data-hand': '1',
+        'aria-label': '相手の手札' + p.hand.length + '枚・山札' + p.deck.length + '枚・墓地' + p.grave.length + '枚（タップで一覧）', onClick: () => view.onChip('enemyPiles', null, 1) },
+        h('span', { class: 'bt-mini facedown' }), h('b', { class: 't-num' }, String(p.hand.length)),
+        seen ? h('small', { class: 'seen-tag' }, '見') : null,
+        h('span', { class: 'more', 'aria-hidden': 'true' }, '…'));
+      return h('div', { class: 'bt-strip enemy' + (game.active === pIdx ? ' active' : '') }, face, mana, piles);
+    }
     const counts = h('span', { class: 'bt-counts' },
       me ? null : h('button', { class: 'bt-handstack' + ((view.revealedHand || []).length ? ' seen' : ''), type: 'button', 'data-hand': '1', 'aria-label': '相手の手札 ' + p.hand.length + '枚' + ((view.revealedHand || []).length ? '（' + view.revealedHand.length + '枚が見えている）' : ''), onClick: () => view.onChip('enemyHand', null) },
         h('span', { class: 'bt-mini facedown' }), h('b', { class: 't-num' }, String(p.hand.length)),
@@ -62,7 +72,17 @@
       p.exile.length ? h('button', { class: 'bt-pile dim', type: 'button', 'aria-label': '除外 ' + p.exile.length + '枚', onClick: () => view.onChip('exile', null, pIdx) },
         '除', h('b', { class: 't-num' }, String(p.exile.length))) : null);
 
-    return h('div', { class: 'bt-strip' + (game.active === pIdx ? ' active' : '') }, face, mana, counts);
+    return h('div', { class: 'bt-strip' + (game.active === pIdx ? ' active' : '') }, face, me && view.manaByHand ? null : mana, counts);
+  }
+
+  // my mana, shown in the action bar right above the hand (2026-12 縦画面の見直し・試作)
+  function manaGem(game) {
+    const p = game.players[0];
+    const pips = [];
+    if (p.maxMana <= 10) for (let i = 0; i < p.maxMana; i++) pips.push(h('i', { class: i < p.mana ? 'on' : '' }));
+    return h('span', { class: 'bt-managem' + (p.mana === 0 ? ' empty' : ''), 'data-p': '0', title: 'マナ', 'aria-label': 'マナ ' + p.mana + ' / ' + p.maxMana },
+      h('span', { class: 'gem t-num' }, h('b', null, String(p.mana)), h('small', null, '/' + p.maxMana)),
+      pips.length ? h('span', { class: 'pips' }, pips) : null);
   }
 
   // ---------- zone chips ----------
@@ -163,6 +183,7 @@
       row.appendChild(h('span', { class: 'bt-slot stack' }, el));
     });
     if (!p.board.length && !p.phantoms.length) row.appendChild(h('span', { class: 'bt-empty' }, pIdx === 0 ? '自分の場' : '相手の場'));
+    row.dataset.n = String(row.querySelectorAll('.bt-slot').length);
     return row;
   }
 
@@ -200,6 +221,14 @@
     const chain = h('div', { class: 'bt-chain' + (chainN >= 50 ? ' storm' : chainN >= 10 ? ' hot' : '') + (mine ? '' : ' theirs'), 'data-chain': String(chainN) },
       h('span', { class: 'clabel' }, '連鎖'), h('b', { class: 't-num cval' }, String(chainN)));
 
+    if (view.oneRowMid) {
+      const tb = h('div', { class: 'bt-turnbox' + (mine ? ' mine' : ' theirs') },
+        h('span', { class: 'tn t-num' }, 'T' + game.turn),
+        h('span', { class: 'who' }, mine ? 'あなた' : '敵'),
+        game.streak > 1 ? h('span', { class: 'streak t-num' }, '連続' + game.streak) : null);
+      if (forecasted) hazard.appendChild(h('span', { class: 'bt-ribbon', title: game.players[1].forecastText || '' }, '予告'));
+      return h('div', { class: 'bt-mid one-row' }, tb, fieldEl, hazard, chain);
+    }
     return h('div', { class: 'bt-mid' }, turn, h('div', { class: 'bt-midrow' }, fieldEl, hazard, chain));
   }
 
@@ -273,5 +302,5 @@
     return wrap;
   }
 
-  ui.battleHud = { strip, zones, board, mid, hand, logPanel, reasonText, nameOf, defOf, lineageOf };
+  ui.battleHud = { strip, zones, board, mid, hand, logPanel, reasonText, nameOf, defOf, lineageOf, manaGem };
 })(globalThis.G = globalThis.G || {});

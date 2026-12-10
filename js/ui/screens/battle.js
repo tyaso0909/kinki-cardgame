@@ -57,6 +57,8 @@
       enemyLineage: S.enemyLineage,
       hideHazard: !!S.params.hideHazard,                 // 盲目の預言者の眼帯
       revealedHand: revealedEnemyHand(),                 // 魔封じの猫 / 危険察知の羅針盤
+      // 2026-12 縦画面の見直し（試作）: スマホ縦ではマナを手札の上に、相手の山札・墓地は1つのボタンに、中央の帯は1行に
+      manaByHand: !S.desktop, compactEnemy: !S.desktop, oneRowMid: !S.desktop,
     };
   }
   // Enemy hand cards the human may see: all of them while statuses.handRevealed is set (魔封じの猫),
@@ -177,6 +179,7 @@
         '一斉攻撃', h('b', { class: 't-num' }, '×' + volley.count)));
     }
     bar.appendChild(h('span', { class: 'spacer' }));
+    if (!S.desktop) bar.appendChild(HUD.manaGem(g));
     bar.appendChild(h('button', { class: 'btn primary bt-end', type: 'button', disabled: !myTurn, onClick: onEndTurn }, 'ターン終了'));
   }
 
@@ -286,6 +289,19 @@
       ui.toast('相手の手札：' + p.hand.length + '枚'); return;
     }
     if (zone === 'deck') { ui.toast(p.name + 'の山札：' + p.deck.length + '枚'); return; }
+    if (zone === 'enemyPiles') {
+      // 相手の手札・山札・墓地・除外の一覧（縦画面の試作：上端の数字を1つのボタンにまとめたもの）
+      const seen = revealedEnemyHand().length;
+      const buttons = [
+        { label: '手札 ' + p.hand.length + '枚' + (seen ? '（' + seen + '枚見えている）' : ''), value: 'enemyHand' },
+        { label: '山札 ' + p.deck.length + '枚', value: 'deck' },
+        { label: '墓地 ' + p.grave.length + '枚', value: 'grave' },
+      ];
+      if (p.exile.length) buttons.push({ label: '除外 ' + p.exile.length + '枚', value: 'exile' });
+      buttons.push({ label: '閉じる', value: null, ghost: true });
+      ui.modal({ title: p.name + 'のカード', body: h('p', { class: 't-dim t-s' }, '見たいものを選ぶ'), buttons, stack: true }).then((v) => { if (v) onChipTap(v, null, who); });
+      return;
+    }
     if (zone === 'theft') { ui.toast('時間の窃盗：あと' + p.flags.turnsUntilTheft + 'ターンで、あなたのターンが奪われる'); return; }
     if (zone === 'forecastLock') {
       const edef = p.enemyDefId && G.EnemyDB.has(p.enemyDefId) ? G.EnemyDB.get(p.enemyDefId) : null;
