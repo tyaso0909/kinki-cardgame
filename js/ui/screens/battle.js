@@ -58,7 +58,7 @@
       hideHazard: !!S.params.hideHazard,                 // 盲目の預言者の眼帯
       revealedHand: revealedEnemyHand(),                 // 魔封じの猫 / 危険察知の羅針盤
       // 2026-12 縦画面の見直し（試作）: スマホ縦ではマナを手札の上に、相手の山札・墓地は1つのボタンに、中央の帯は1行に
-      manaByHand: !S.desktop, compactEnemy: !S.desktop, oneRowMid: !S.desktop,
+      manaInStrip: !S.desktop, compactEnemy: !S.desktop, oneRowMid: !S.desktop,
     };
   }
   // Enemy hand cards the human may see: all of them while statuses.handRevealed is set (魔封じの猫),
@@ -179,7 +179,7 @@
         '一斉攻撃', h('b', { class: 't-num' }, '×' + volley.count)));
     }
     bar.appendChild(h('span', { class: 'spacer' }));
-    if (!S.desktop) bar.appendChild(HUD.manaGem(g));
+    if (!S.desktop) bar.appendChild(HUD.myPiles(g, view()));
     bar.appendChild(h('button', { class: 'btn primary bt-end', type: 'button', disabled: !myTurn, onClick: onEndTurn }, 'ターン終了'));
   }
 

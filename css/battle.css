@@ -891,9 +891,12 @@ html[data-theme="light"] .bt-actions .bt-allout b { color: #8f1f16; }
   .bt-managem .pips i.on { background: var(--cycle); box-shadow: 0 0 5px color-mix(in srgb, var(--cycle) 70%, transparent); }
   .bt-managem.empty .gem { filter: saturate(.3) brightness(.7); }
   .bt-actions .bt-end { min-width: 96px; }
-  /* 下の列が混む（一斉攻撃・ループ・遺物のボタンが出る）ときは、マナは数字だけにする */
-  .bt-actions:has(.bt-allout, .bt-loop, .bt-relic-ab) .bt-managem { padding: 0; background: none; border: none; }
-  .bt-actions:has(.bt-allout, .bt-loop, .bt-relic-ab) .bt-managem .pips { display: none; }
+  /* 2026-12-10: マナは自分の帯の右（手札の上）、山札・墓地は下の列（ターン終了の左）に入れ替え */
+  .bt-strip.me-mana { justify-content: space-between; }
+  .bt-strip.me-mana .bt-managem { min-height: 36px; }
+  .bt-actions .bt-mypiles { gap: 4px; }
+  .bt-actions .bt-mypiles .bt-pile { min-height: 40px; padding: 0 8px; }
+  /* 下の列が混む（一斉攻撃・ループ・遺物のボタンが出る）ときは、ログをメニューへ */
   .bt-actions:has(.bt-allout, .bt-loop, .bt-relic-ab) .bt-logbtn { display: none; }
   .bt-actions .bt-allout { padding-left: 10px; padding-right: 10px; }
 }

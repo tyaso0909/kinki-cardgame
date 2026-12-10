@@ -72,10 +72,24 @@
       p.exile.length ? h('button', { class: 'bt-pile dim', type: 'button', 'aria-label': '除外 ' + p.exile.length + '枚', onClick: () => view.onChip('exile', null, pIdx) },
         '除', h('b', { class: 't-num' }, String(p.exile.length))) : null);
 
-    return h('div', { class: 'bt-strip' + (game.active === pIdx ? ' active' : '') }, face, me && view.manaByHand ? null : mana, counts);
+    // スマホ縦: 自分の帯にはマナを大きく出し、山札・墓地はターン終了の左（下の列）へ（2026-12-10 入れ替え）
+    if (me && view.manaInStrip) return h('div', { class: 'bt-strip me-mana' + (game.active === pIdx ? ' active' : '') }, face, manaGem(game));
+    return h('div', { class: 'bt-strip' + (game.active === pIdx ? ' active' : '') }, face, mana, counts);
   }
 
-  // my mana, shown in the action bar right above the hand (2026-12 縦画面の見直し・試作)
+  // my deck / grave / exile buttons for the action bar (スマホ縦)
+  function myPiles(game, view) {
+    const p = game.players[0];
+    return h('span', { class: 'bt-counts bt-mypiles' },
+      h('button', { class: 'bt-pile', type: 'button', 'data-deck': '0', 'aria-label': '山札 ' + p.deck.length + '枚', onClick: () => view.onChip('deck', null, 0) },
+        '山', h('b', { class: 't-num' }, String(p.deck.length))),
+      h('button', { class: 'bt-pile', type: 'button', 'data-grave': '0', 'aria-label': '墓地 ' + p.grave.length + '枚', onClick: () => view.onChip('grave', null, 0) },
+        '墓', h('b', { class: 't-num' }, String(p.grave.length))),
+      p.exile.length ? h('button', { class: 'bt-pile dim', type: 'button', 'aria-label': '除外 ' + p.exile.length + '枚', onClick: () => view.onChip('exile', null, 0) },
+        '除', h('b', { class: 't-num' }, String(p.exile.length))) : null);
+  }
+
+  // my mana as a big gem (スマホ縦: 自分の帯の右側)
   function manaGem(game) {
     const p = game.players[0];
     const pips = [];
@@ -302,5 +316,5 @@
     return wrap;
   }
 
-  ui.battleHud = { strip, zones, board, mid, hand, logPanel, reasonText, nameOf, defOf, lineageOf, manaGem };
+  ui.battleHud = { strip, zones, board, mid, hand, logPanel, reasonText, nameOf, defOf, lineageOf, manaGem, myPiles };
 })(globalThis.G = globalThis.G || {});
