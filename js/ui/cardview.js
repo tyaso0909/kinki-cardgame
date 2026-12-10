@@ -363,7 +363,6 @@
   ui.fitCardText = fitCardText;
   ui.cardDetail = cardDetail;
   ui.lineageGlyph = lineageGlyph;
-  ui.typeArt = function (type, attrs) { return TYPE_ART[type] ? svgEl(TYPE_ART[type], attrs || {}) : null; };
   ui.lineageMeta = lineageMeta;
   ui.labels = { LINEAGE, TYPE, RARITY, ROLE };
   ui.LINEAGES = ['accel', 'cycle', 'chain', 'time', 'copy', 'doom'];
