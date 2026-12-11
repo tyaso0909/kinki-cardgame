@@ -201,7 +201,7 @@
     function byId(re) { for (let i = 0; i < options.length; i++) if (re.test(String(ids[i])) || re.test(labels[i])) return options[i].id; return null; }
     const mana = byId(/mana|マナ/), draw = byId(/draw|引く|ドロー/);
     if (mana && draw) {
-      if (style === 'charge') return p.hand.length >= 6 ? mana : draw;
+      if (style === 'charge') return p.hand.length >= G.Engine.Game.HAND_LIMIT ? mana : draw;
       return p.hand.length >= 4 ? mana : draw;
     }
     const prefs = {

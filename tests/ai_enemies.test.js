@@ -82,9 +82,9 @@
     const g2 = await bossSandbox('boss_loop_artisan', { crests: [id('焚べ火の祭壇')], board: [id('ぜんまい仕掛けの不死鳥')] });
     eq(g2.hazard(1), 70);
   });
-  test('hazard ストームの魔術師: 手札6 + 坩堝/指揮者 + 出口 + 大精霊 = 100', async () => {
+  test('hazard ストームの魔術師: 手札7(上限) + 坩堝/指揮者 + 出口 + 大精霊 = 100', async () => {
     if (!cardsLoaded) return;
-    const g = await bossSandbox('boss_storm_magus', { hand: [id('無限の坩堝'), id('終曲・万雷'), id('火種'), id('火花'), id('静電気'), id('火種')], board: [id('嵐の大精霊')] });
+    const g = await bossSandbox('boss_storm_magus', { hand: [id('無限の坩堝'), id('終曲・万雷'), id('火種'), id('火花'), id('静電気'), id('火種'), id('火花')], board: [id('嵐の大精霊')] });
     eq(g.hazard(1), 100);
     const g2 = await bossSandbox('boss_storm_magus', { hand: [id('嵐の指揮者'), id('嵐の化身')] });
     eq(g2.hazard(1), 60);

@@ -15,7 +15,7 @@
   const PHANTOM_CAP = 30;
   const BOARD_CAP = 5;
   const CREST_CAP = 5;
-  const HAND_LIMIT = 6;
+  const HAND_LIMIT = 7; // 2026-12-11: 6 → 7
   const LOG_CAP = 300;
   const TURN_SNAPSHOTS = 3;
   const SERIAL_VERSION = 1;

@@ -57,7 +57,7 @@
     g.players[1].mana = 5; await play(g, 1, 'tc_bolt'); eq(g.players[0].life, 38, 'shield -2 in first 3 turns');
     const deckBefore = g.players[0].deck.length;
     await g.endTurn(1);
-    eq(g.players[0].hand.length, 6 + 1 + 1, 'box: drew exactly 1 (+ normal draw; hand trimmed to 6 at end of turn)'); eq(g.players[0].deck.length, deckBefore - 2);
+    eq(g.players[0].hand.length, 7 + 1 + 1, 'box: drew exactly 1 (+ normal draw; hand trimmed to 7 at end of turn)'); eq(g.players[0].deck.length, deckBefore - 2);
     const gb = await T.sandbox({ p0: { relics: ['relic_fortune_box'], deck: ['tc_vanilla', 'tc_spark', 'tc_big', 'tc_bolt'] }, p1: { deck: deck(3) } });
     eq(gb.players[0].hand.length, 1, 'sandbox turn 1: box drew 1 (vanilla), spark to bottom');
     eq(gb.players[0].deck.map(function (c) { return c.defId; }).join(','), 'tc_big,tc_bolt,tc_spark');
@@ -164,7 +164,7 @@
     g.addCard(0, 'tc_bolt', 'hand'); eq(g.costOf(0, byDef(g.players[0].hand, 'tc_bolt')), 0, 'chalice -1 (bolt is cost 0 already → max 0)');
     g.addCard(0, 'tc_big', 'hand'); eq(g.costOf(0, byDef(g.players[0].hand, 'tc_big')), 3, 'monsters unaffected');
     await g.endTurn(0); eq(g.players[0].life, 38, 'heart drawback');
-    await g.endTurn(1); eq(g.players[0].hand.length, 6 + 3, 'eyepatch: 3 draws (hand limit trimmed to 6 at end of turn)');
+    await g.endTurn(1); eq(g.players[0].hand.length, 7 + 3, 'eyepatch: 3 draws (hand limit trimmed to 7 at end of turn)');
     const g2 = await battle(['relic_broken_hourglass'], [], deck(20), deck(20));
     await g2.endTurn(0); await g2.endTurn(1); await g2.endTurn(0); await g2.endTurn(1);
     eq(g2.players[0].turnsTaken, 3);
@@ -176,7 +176,7 @@
     const g = await battle(['relic_heavy_chain', 'relic_rotten_apple', 'relic_crying_doll'], [], deck(20), deck(20));
     eq(g.players[0].life, 35); eq(g.status(0, 'cardsPerTurnLimit'), 8);
     await g.endTurn(0); eq(g.players[1].hand.length, 8, 'enemy first turn: 1 + 2');
-    await g.endTurn(1); await g.endTurn(0); eq(g.players[1].hand.length, 7, 'normal draw afterwards (hand limit 6 + 1)');
+    await g.endTurn(1); await g.endTurn(0); eq(g.players[1].hand.length, 8, 'normal draw afterwards (hand limit 7 + 1)');
   });
 
   test('ボスの遺物: 作業台, 欠けた歯車, 指揮棒, 嵐の目, 手袋, 狂った砂時計, ルーペ, 鍵束, 姿見', async function () {

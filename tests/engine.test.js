@@ -342,14 +342,14 @@
     eq(g.winner, 1); eq(g.winReason, 'deckout');
   });
 
-  test('hand limit 6 enforced at end of turn via pick', async function () {
-    const many = ['t_vanilla', 't_vanilla', 't_vanilla', 't_vanilla', 't_vanilla', 't_vanilla', 't_spark', 't_bolt'];
+  test('hand limit 7 enforced at end of turn via pick', async function () {
+    const many = ['t_vanilla', 't_vanilla', 't_vanilla', 't_vanilla', 't_vanilla', 't_vanilla', 't_vanilla', 't_spark', 't_bolt'];
     const g = await T.sandbox({ p0: { hand: many, chooser: T.lastChooser }, p1: { deck: ['t_vanilla'] } });
     await g.endTurn(0);
-    eq(hand(g, 0).length, 6);
+    eq(hand(g, 0).length, 7);
     eq(g.players[0].grave.length, 2);
-    ok(byDef(hand(g, 0), 't_bolt'), 'lastChooser kept the last 6');
-    ok(!byDef(hand(g, 0), 't_vanilla') || hand(g, 0).filter(function (c) { return c.defId === 't_vanilla'; }).length === 4);
+    ok(byDef(hand(g, 0), 't_bolt'), 'lastChooser kept the last 7');
+    ok(!byDef(hand(g, 0), 't_vanilla') || hand(g, 0).filter(function (c) { return c.defId === 't_vanilla'; }).length === 5);
   });
 
   test('extra turns + streak; noExtraTurn blocks', async function () {

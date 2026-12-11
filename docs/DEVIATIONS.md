@@ -182,7 +182,7 @@
 6. **鏡の主の残り香**：`deckBuilder` が返す `residual` を `chooser.residualIds` 経由で `EnemyDef.onBattleStart` に渡し、山札/手札の該当インスタンスに `inst.residual = true` を付ける（UI はこれで縁をくすませる）。
    プレイヤーデッキ未指定（デバッグ戦など）のときは汎用コモンで20枚まで埋める。遺物コピーは `enemyPlayerConfig({playerRelics})` で行う（`copyPlayerRelics:true`）。
 7. **名もなき挑戦者**：`deckBuilder` でランダム系統1〜2種から15枚を毎戦闘生成し、型もランダム。
-8. **危険度 100% 判定の細部**：ストームの「手札6枚」は `statuses.handLimit` を尊重。蒐集者は「鍵1種ごと+20」を1〜4種の累積テスト4本で表現（`distinctKeys` を使うので万能鍵も数える）。
+8. **危険度 100% 判定の細部**：ストームの「手札が上限（7枚）」は `statuses.handLimit` を尊重。蒐集者は「鍵1種ごと+20」を1〜4種の累積テスト4本で表現（`distinctKeys` を使うので万能鍵も数える）。
 9. **ミス率**：`EnemyDef.mistakeRate`（normal 0.2 / elite 0.1 / boss 0）を `chooser.aiMistakeRate` に載せ、`game.options.aiMistakeRate` は後方互換のフォールバック。
    ミスは「決着手でない2〜3番手の行動を選ぶ」形でのみ起こり、予告ルールは破らない。
 10. **暴走効果の番犬**：1行動で600回以上 `cardPlayed` が発生した場合（例：盗み見の鏡同士の相互コピー）、AI 側で中断して次の手へ進む。カード側の無限再帰は別途カード担当へ報告。

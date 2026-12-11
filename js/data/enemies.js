@@ -69,7 +69,7 @@
   const inHand = function (name) { return function (g, e) { return count(e, ['hand'], name) > 0; }; };
   const inZones = function (zones, name) { return function (g, e) { return count(e, zones, name) > 0; }; };
   const anyInZones = function (zones, names) { return function (g, e) { return names.some(function (n) { return count(e, zones, n) > 0; }); }; };
-  const handFull = function (g, e) { return e.hand.length >= (g.status(e.idx, 'handLimit') || 6); };
+  const handFull = function (g, e) { return e.hand.length >= (g.status(e.idx, 'handLimit') || G.Engine.Game.HAND_LIMIT); };
   const H = function (test, weight) { return { test: test, weight: weight }; };
 
   // ---- hidden enrage relics ---------------------------------------------------------
