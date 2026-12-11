@@ -159,6 +159,11 @@
 .po-cards .slot.shown .flip { transform: rotateY(0); }
 .po-cards .slot .face, .po-cards .slot .back { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .po-cards .slot .back { transform: rotateY(180deg); }
+/* 裏向きの間は表の面を描かない。backface-visibility だけだと、効果文のマスクなど別レイヤーで描かれる部分が
+   一部のブラウザ（iOS Safari など）で裏から透けて見えるため、めくる途中（真横を向いたとき）で表と裏を入れ替える */
+.po-cards .slot .face { visibility: hidden; }
+.po-cards .slot.shown .face { visibility: visible; transition: visibility 0s linear calc(260ms * var(--anim)); }
+.po-cards .slot.shown .back { visibility: hidden; transition: visibility 0s linear calc(260ms * var(--anim)); }
 .po-cards .slot .back .card { --cw: var(--gcw); }
 .po-cards .slot.rare-legend.shown { animation: glow calc(900ms * var(--anim)) ease-out both; }
 .po-cards .slot.rare-taboo.shown { animation: tabooGlow calc(1600ms * var(--anim)) ease-out both; }
