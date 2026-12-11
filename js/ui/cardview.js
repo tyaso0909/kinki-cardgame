@@ -251,7 +251,8 @@
     // the plate holds ~6 characters at full size; longer names step the font down (n7 … n12)
     const name = h('div', { class: 'card-name' + (nlen > 6 ? ' n' + Math.min(nlen, 12) : '') }, def.name || '');
     const meta = size === 'l' ? h('div', { class: 'card-meta' }, [TYPE[def.type] || '', LINEAGE[lineage].name, RARITY[rarity] || ''].filter(Boolean).join('・')) : null;
-    frame.appendChild(h('div', { class: 'card-plate', title: LINEAGE[lineage].name + '・' + (RARITY[rarity] || '') }, name, meta));
+    // 詳細表示（noPlate）：名前はイラストの外（効果欄の見出し）に出すので、カード面には載せない
+    if (!opts.noPlate) frame.appendChild(h('div', { class: 'card-plate', title: LINEAGE[lineage].name + '・' + (RARITY[rarity] || '') }, name, meta));
 
     // cost
     if (opts.showCost !== false && def.type) {
@@ -285,7 +286,7 @@
       if (inst && def.atk != null && atk > def.atk) atkEl.classList.add('card-stat-buff');
       (panel || frame).appendChild(atkEl);
       (panel || frame).appendChild(hpEl);
-    } else if (!panel) {
+    } else if (!panel && !opts.noPlate) {
       frame.appendChild(h('div', { class: 'card-typelbl' }, TYPE[def.type] || ''));
     }
 
@@ -327,15 +328,19 @@
     }).join('。');
     const kwChips = h('div', { class: 'card-kws detail-kws' }, keywordChips(def, isInst(x) ? x : null));
     const body = h('div', { class: 'card-detail art-detail lin-' + lineage },
-      renderCard(x, { size: 'l', artOnly: true }),
+      renderCard(x, { size: 'l', artOnly: true, noPlate: true }),
       h('section', { class: 'detail-effect' },
+        h('header', { class: 'detail-head' },
+          h('div', { class: 'detail-name' }, def.name || ''),
+          h('div', { class: 'detail-meta' }, [TYPE[def.type] || '', meta.name, RARITY[def.bossOnly ? 'boss' : def.rarity] || ''].filter(Boolean).join('・'))),
         kwChips.childElementCount ? kwChips : null,
         h('div', { class: 'detail-text' }, effectText ? textNodes(effectText) : def.text ? '（効果は上のキーワードだけ）' : '（効果なし）')),
       glossary.length ? h('dl', { class: 'detail-kwrules' }, glossary.map(function (k) { return [h('dt', null, k.name), h('dd', null, k.rule)]; })) : null,
       facts,
       def.flavor ? h('div', { class: 'detail-flavor' }, def.flavor) : null,
     );
-    return ui.modal({ title: def.name, body, wide: true, buttons: [{ label: '閉じる', value: true }] });
+    // 名前は効果欄の見出しに出すので、モーダルの題は付けない
+    return ui.modal({ body, wide: true, buttons: [{ label: '閉じる', value: true }] });
   }
 
   // 長押し（約0.45秒）か右クリックで fn を呼ぶ。長押しのあとのクリック（選択）は打ち消す。

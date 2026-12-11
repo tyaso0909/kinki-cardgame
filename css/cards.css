@@ -559,6 +559,13 @@ html[data-theme="light"] .kw.kw-dragon { color: #8a5a00; }
   border: 1px solid color-mix(in srgb, var(--lc, var(--generic)) 45%, transparent);
 }
 .card-detail.art-detail .detail-kws .kw { font-size: var(--fs-xs); }
+.card-detail.art-detail .detail-head {
+  display: grid; gap: 2px;
+  padding-bottom: var(--sp-1);
+  border-bottom: 1px solid color-mix(in srgb, var(--lc, var(--generic)) 35%, transparent);
+}
+.card-detail.art-detail .detail-name { font-family: var(--font-title); font-size: var(--fs-l); font-weight: 700; line-height: 1.3; letter-spacing: .04em; }
+.card-detail.art-detail .detail-meta { font-size: var(--fs-xs); color: var(--ink-dim); }
 .card-detail.art-detail .detail-text { font-size: var(--fs-m); line-height: 1.8; white-space: pre-wrap; }
 .card-detail.art-detail .detail-kwrules,
 .card-detail.art-detail > dl { justify-self: stretch; width: 100%; }
