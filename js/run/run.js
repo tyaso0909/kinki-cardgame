@@ -275,7 +275,7 @@
     const human = { name: 'あなた', isAI: false, deck: st.deck.slice(), relics: st.relics.slice(), life: st.life, maxLife: st.maxLife };
     enemyCfg.life = Math.round(enemyCfg.life * Run.rowLifeMul(edef, pb.row));
     if (rules.doubleLife) { enemyCfg.life *= 2; human.relics.push('_fx_festival_double_damage'); enemyCfg.relics = enemyCfg.relics.concat(['_fx_festival_double_damage']); }
-    const options = { fieldOwner: 1 };
+    const options = { fieldOwner: 1, mulligan: true }; // マリガン（2026-12-11）
     if (st.flags.nextBattleFirst) options.firstPlayer = 0;
     const game = G.Engine.createGame({ seed: pb.seed, players: [human, enemyCfg], field: enemyCfg.field || null, options: options, turnLimit: opts.turnLimit || null });
     if (st.flags.nextBattleHandBonus) game.players[0].flags.initialHand = (game.options.initialHand || 5) + 1;

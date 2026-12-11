@@ -469,15 +469,16 @@
         const okBtn = box.querySelector('.modal-buttons .primary');
         const need = spec.upTo || spec.optional ? 0 : count;
         if (okBtn) okBtn.disabled = picked.length < Math.min(need, cands.length);
+        if (okBtn && opts.okLabel) okBtn.textContent = opts.okLabel(picked.length);
         const cnt = box.querySelector('.bt-pickcount');
-        if (cnt) cnt.textContent = picked.length + ' / ' + count;
+        if (cnt) cnt.textContent = opts.note ? opts.note : picked.length + ' / ' + count;
       }
-      const body = h('div', null, h('p', { class: 't-dim t-s bt-pickcount' }, '0 / ' + count), grid);
+      const body = h('div', null, h('p', { class: 't-dim t-s bt-pickcount' }, opts.note || ('0 / ' + count)), grid);
       render();
       const buttons = [];
       if (opts.cancelable !== false) buttons.push({ label: 'やめる', value: null, ghost: true });
-      buttons.push({ label: '決定', value: true, primary: true });
-      ui.modal({ title: spec.prompt || '選ぶ', body, wide: true, dismissable: false, buttons }).then((v) => resolve(v ? picked.slice() : null));
+      buttons.push({ label: opts.okLabel ? opts.okLabel(0) : '決定', value: true, primary: true });
+      ui.modal({ title: opts.title || spec.prompt || '選ぶ', body, wide: true, dismissable: false, buttons }).then((v) => resolve(v ? picked.slice() : null));
       setTimeout(() => { box = document.querySelector('.modal:last-of-type'); updateBtn(); }, 0);
     });
   }
@@ -995,6 +996,12 @@
         S.mode.promptBase = spec.prompt || '対象を選ぶ';
       });
       return picked;
+    }
+    if (spec.mulligan) {
+      // マリガン: 選んだ枚数でボタンの文字が変わる。やめる（キャンセル）は無し
+      const picked = await pickFromList(spec, cands, { cancelable: false, title: '初期手札', note: '引き直すカードをタップ（何枚でも・1回だけ）。選ばなければこのまま始める',
+        okLabel: (n) => (n ? n + '枚を引き直す' : 'このまま始める') });
+      return picked || [];
     }
     const picked = await pickFromList(spec, cands, { cancelable: !!spec.optional });
     return picked || [];

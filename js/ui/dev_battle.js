@@ -146,7 +146,7 @@
         { name: 'あなた', deck: buildDeck(rng, pool), isAI: false, life: 50 },
         { name: edef.name, deck: buildDeck(rng, pool), isAI: true, life: edef.life, hazardTests: edef.hazardTests },
       ],
-      options: { aiMistakeRate: 0.2 },
+      options: { aiMistakeRate: 0.2, mulligan: true },
     });
     game.players[1].forecastText = edef.forecastText;
     const onEnd = (res) => {

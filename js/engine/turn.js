@@ -9,6 +9,27 @@
   const Game = G.Engine.Game;
 
   // ---- start ---------------------------------------------------------------
+  // Pick any number of cards from the opening hand; draw that many, then shuffle the picked ones into the deck
+  // (drawing first, so a returned card never comes straight back).
+  Game.prototype.mulligan = async function (pIdx) {
+    const p = this.players[pIdx];
+    if (!p.hand.length) return 0;
+    const ctx = this.makeCtx(pIdx, null);
+    const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: p.hand.length, upTo: true, optional: true, mulligan: true,
+      prompt: '初期手札：引き直すカードを選ぶ（選ばなければこのまま）' });
+    const back = (picked || []).filter((c) => c && c.zone === 'hand' && c.owner === pIdx);
+    if (!back.length) { this.addLog(p.name + 'は手札をそのまま始めた'); return 0; }
+    back.forEach((c) => this.removeFromZone(c));
+    await ctx.draw(back.length, p, { noModify: true });
+    back.forEach((c) => { c.zone = 'deck'; c.accum = 0; p.deck.push(c); });
+    this.rng.shuffle(p.deck);
+    p.drawnThisTurn = 0;
+    this.addLog(p.name + 'は' + back.length + '枚を引き直した');
+    this.emit('mulligan', { who: pIdx, count: back.length });
+    this._ver++;
+    return back.length;
+  };
+
   Game.prototype.start = async function () {
     if (this.phase !== 'setup') throw new Error('game already started');
     // build decks
@@ -37,6 +58,10 @@
       const ctx = this.makeCtx(i, null);
       await ctx.draw(Math.max(0, n), p, { noModify: true });
       p.drawnThisTurn = 0;
+    }
+    // マリガン（2026-12-11）: 初期手札を見て、好きな枚数を1回だけ引き直せる（人が操作するプレイヤーのみ）
+    if (this.options.mulligan) {
+      for (let i = 0; i < 2; i++) if (!this.players[i].isAI) await this.mulligan(i);
     }
     // relic / enemy onBattleStart hooks (first player first)
     await this.fireBattleStart();
