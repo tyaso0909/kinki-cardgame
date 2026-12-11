@@ -559,6 +559,30 @@ html[data-theme="light"] .kw.kw-dragon { color: #8a5a00; }
   border: 1px solid color-mix(in srgb, var(--lc, var(--generic)) 45%, transparent);
 }
 .card-detail.art-detail .detail-kws .kw { font-size: var(--fs-xs); }
+/* 詳細表示（2026-12-12 案2＋案3）：名前札は1行・半透明、数字は少し小さく。絵をタップで文字を全部隠す */
+.card-detail.art-detail .card.detail-art { cursor: pointer; }
+.card-detail.art-detail .card.detail-art .card-meta,
+.card-detail.art-detail .card.detail-art .card-typelbl { display: none; }
+.card-detail.art-detail .card.detail-art .card-plate {
+  top: 0.3em; left: 1.4em; min-height: 1.7em; padding-left: 1.0em;
+  background: linear-gradient(180deg, rgba(20,16,30,.55), rgba(10,8,16,.35));
+  border-color: rgba(255,255,255,.25);
+  box-shadow: none;
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.card-detail.art-detail .card.detail-art .card-cost { width: 2.2em; height: 2.2em; }
+.card-detail.art-detail .card.detail-art .card-cost span { font-size: 1.3em; }
+.card-detail.art-detail .card.detail-art .card-atk,
+.card-detail.art-detail .card.detail-art .card-hp { transform: scale(.8); transform-origin: bottom center; }
+.card-detail.art-detail .card.detail-art .card-plate,
+.card-detail.art-detail .card.detail-art .card-cost,
+.card-detail.art-detail .card.detail-art .card-atk,
+.card-detail.art-detail .card.detail-art .card-hp { transition: opacity var(--t-fast, .15s) ease; }
+.card-detail.art-detail .card.detail-art.art-clean .card-plate,
+.card-detail.art-detail .card.detail-art.art-clean .card-cost,
+.card-detail.art-detail .card.detail-art.art-clean .card-atk,
+.card-detail.art-detail .card.detail-art.art-clean .card-hp { opacity: 0; }
+.card-detail.art-detail .detail-art-hint { font-size: var(--fs-xs); color: var(--ink-faint); margin-top: calc(var(--sp-1) * -1); }
 .card-detail.art-detail .detail-text { font-size: var(--fs-m); line-height: 1.8; white-space: pre-wrap; }
 .card-detail.art-detail .detail-kwrules,
 .card-detail.art-detail > dl { justify-self: stretch; width: 100%; }

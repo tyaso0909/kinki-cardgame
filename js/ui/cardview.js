@@ -326,8 +326,18 @@
       return true;
     }).join('。');
     const kwChips = h('div', { class: 'card-kws detail-kws' }, keywordChips(def, isInst(x) ? x : null));
+    // 絵をタップすると名前札と数字を消して絵だけにする（もう一度で戻す）
+    const artCard = renderCard(x, { size: 'l', artOnly: true });
+    artCard.classList.add('detail-art');
+    artCard.setAttribute('role', 'button');
+    artCard.setAttribute('tabindex', '0');
+    artCard.setAttribute('aria-label', def.name + '（タップで文字を隠す／表示）');
+    const toggleClean = function () { artCard.classList.toggle('art-clean'); };
+    artCard.addEventListener('click', toggleClean);
+    artCard.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleClean(); } });
     const body = h('div', { class: 'card-detail art-detail lin-' + lineage },
-      renderCard(x, { size: 'l', artOnly: true }),
+      artCard,
+      h('div', { class: 'detail-art-hint' }, '絵をタップすると文字を隠せます'),
       h('section', { class: 'detail-effect' },
         kwChips.childElementCount ? kwChips : null,
         h('div', { class: 'detail-text' }, effectText ? textNodes(effectText) : def.text ? '（効果は上のキーワードだけ）' : '（効果なし）')),
