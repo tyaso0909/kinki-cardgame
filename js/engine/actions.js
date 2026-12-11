@@ -963,6 +963,7 @@
     if (options.length === 1 && !opts.optional) return options[0].id;
     const chooser = chooserOwner.chooser || Game.defaultChooser;
     const spec = { kind: 'option', options: options, prompt: opts.prompt || '選ぶ' };
+    if (opts.mulligan) spec.mulligan = true; // マリガン: 画面側で手札を見せる
     g.pendingChoice = { who: chooserOwner.idx, spec: spec, candidates: options.map(function (o) { return o.id; }) };
     g.emit('choice', g.pendingChoice);
     let id = await chooser(spec, options, g, this);

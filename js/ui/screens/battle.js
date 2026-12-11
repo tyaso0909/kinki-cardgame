@@ -469,16 +469,15 @@
         const okBtn = box.querySelector('.modal-buttons .primary');
         const need = spec.upTo || spec.optional ? 0 : count;
         if (okBtn) okBtn.disabled = picked.length < Math.min(need, cands.length);
-        if (okBtn && opts.okLabel) okBtn.textContent = opts.okLabel(picked.length);
         const cnt = box.querySelector('.bt-pickcount');
-        if (cnt) cnt.textContent = opts.note ? opts.note : picked.length + ' / ' + count;
+        if (cnt) cnt.textContent = picked.length + ' / ' + count;
       }
-      const body = h('div', null, h('p', { class: 't-dim t-s bt-pickcount' }, opts.note || ('0 / ' + count)), grid);
+      const body = h('div', null, h('p', { class: 't-dim t-s bt-pickcount' }, '0 / ' + count), grid);
       render();
       const buttons = [];
       if (opts.cancelable !== false) buttons.push({ label: 'やめる', value: null, ghost: true });
-      buttons.push({ label: opts.okLabel ? opts.okLabel(0) : '決定', value: true, primary: true });
-      ui.modal({ title: opts.title || spec.prompt || '選ぶ', body, wide: true, dismissable: false, buttons }).then((v) => resolve(v ? picked.slice() : null));
+      buttons.push({ label: '決定', value: true, primary: true });
+      ui.modal({ title: spec.prompt || '選ぶ', body, wide: true, dismissable: false, buttons }).then((v) => resolve(v ? picked.slice() : null));
       setTimeout(() => { box = document.querySelector('.modal:last-of-type'); updateBtn(); }, 0);
     });
   }
@@ -978,6 +977,15 @@
       const hit = c ? cands.find((o) => o.card === c) : null;
       return hit ? hit.id : cands[0].id;
     }
+    if (spec.kind === 'option' && spec.mulligan) {
+      // マリガン（2026-12-11）: 初期手札を見せて「このまま始める／引き直す」の二択。引き直すと手札をすべて山札に戻してシャッフルし、引き直す
+      const hand = game.players[0].hand;
+      const grid = h('div', { class: 'bt-pickgrid bt-mullhand' }, hand.map((c) => ui.renderCard(c, { size: 'm', holdDetail: true, onClick: () => ui.cardDetail(c) })));
+      const body = h('div', null, h('p', { class: 't-dim t-s' }, '引き直すと、手札' + hand.length + '枚をすべて山札に戻してシャッフルし、' + hand.length + '枚引き直します（1回だけ）'), grid);
+      const v = await ui.modal({ title: '初期手札', body, wide: true, dismissable: false,
+        buttons: [{ label: '引き直す', value: 'redraw' }, { label: 'このまま始める', value: 'keep', primary: true }] });
+      return v === 'redraw' ? 'redraw' : 'keep';
+    }
     if (spec.kind === 'option') {
       const v = await ui.modal({ title: spec.prompt || '選ぶ', dismissable: false, body: null, buttons: cands.map((o, i) => ({ label: o.label || o.id, value: o.id, primary: i === 0 })) });
       return v == null ? cands[0].id : v;
@@ -996,12 +1004,6 @@
         S.mode.promptBase = spec.prompt || '対象を選ぶ';
       });
       return picked;
-    }
-    if (spec.mulligan) {
-      // マリガン: 選んだ枚数でボタンの文字が変わる。やめる（キャンセル）は無し
-      const picked = await pickFromList(spec, cands, { cancelable: false, title: '初期手札', note: '引き直すカードをタップ（何枚でも・1回だけ）。選ばなければこのまま始める',
-        okLabel: (n) => (n ? n + '枚を引き直す' : 'このまま始める') });
-      return picked || [];
     }
     const picked = await pickFromList(spec, cands, { cancelable: !!spec.optional });
     return picked || [];

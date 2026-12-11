@@ -9,25 +9,23 @@
   const Game = G.Engine.Game;
 
   // ---- start ---------------------------------------------------------------
-  // Pick any number of cards from the opening hand; draw that many, then shuffle the picked ones into the deck
-  // (drawing first, so a returned card never comes straight back).
+  // マリガン（2026-12-11）: するか・しないかだけ。する場合は手札をすべて山札に戻してシャッフルし、同じ枚数を引き直す
   Game.prototype.mulligan = async function (pIdx) {
     const p = this.players[pIdx];
     if (!p.hand.length) return 0;
     const ctx = this.makeCtx(pIdx, null);
-    const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: p.hand.length, upTo: true, optional: true, mulligan: true,
-      prompt: '初期手札：引き直すカードを選ぶ（選ばなければこのまま）' });
-    const back = (picked || []).filter((c) => c && c.zone === 'hand' && c.owner === pIdx);
-    if (!back.length) { this.addLog(p.name + 'は手札をそのまま始めた'); return 0; }
-    back.forEach((c) => this.removeFromZone(c));
-    await ctx.draw(back.length, p, { noModify: true });
-    back.forEach((c) => { c.zone = 'deck'; c.accum = 0; p.deck.push(c); });
+    const choice = await ctx.choose([{ id: 'keep', label: 'このまま始める' }, { id: 'redraw', label: '引き直す' }],
+      { prompt: '初期手札：引き直しますか？', mulligan: true });
+    if (choice !== 'redraw') { this.addLog(p.name + 'は手札をそのまま始めた'); return 0; }
+    const n = p.hand.length;
+    while (p.hand.length) { const c = p.hand.pop(); c.zone = 'deck'; c.accum = 0; p.deck.push(c); }
     this.rng.shuffle(p.deck);
+    await ctx.draw(n, p, { noModify: true });
     p.drawnThisTurn = 0;
-    this.addLog(p.name + 'は' + back.length + '枚を引き直した');
-    this.emit('mulligan', { who: pIdx, count: back.length });
+    this.addLog(p.name + 'は手札をすべて山札に戻し、' + n + '枚を引き直した');
+    this.emit('mulligan', { who: pIdx, count: n });
     this._ver++;
-    return back.length;
+    return n;
   };
 
   Game.prototype.start = async function () {
