@@ -176,7 +176,9 @@ html[data-theme="light"] .card-frame {
   height: 33%;   /* every card: the illustration keeps about half the card; long text shrinks instead of growing the panel */
   box-sizing: border-box;
   border-radius: 0.4em;
-  background: rgba(12,9,20,.9);
+  /* 2026-12-12: 半透明（下の絵がうっすら見える）。上は薄く、文字の多い下ほど濃く。
+     図鑑では数百枚並ぶので、重くならないよう backdrop-filter（ぼかし）は使わない */
+  background: linear-gradient(180deg, rgba(20,16,30,.45), rgba(10,8,16,.66));
   border-top: 0.08em solid var(--lc, var(--generic));
   padding: 0.5em 0.6em 0.45em;
   display: flex;
@@ -209,6 +211,7 @@ html[data-theme="light"] .card-frame {
 .kw.kw-key { background: color-mix(in srgb, var(--bone) 25%, #0b0912); border-color: var(--bone); }
 
 /* ---------- rules text ---------- */
+.card-panel .card-text { text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.6); }   /* 半透明の効果欄でも読めるように */
 .card-text {
   flex: 1 1 auto;
   min-height: 0;
