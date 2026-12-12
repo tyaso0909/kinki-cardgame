@@ -122,9 +122,17 @@
     let gain = 1 + (firstTurn ? 0 : (this.status(pIdx, 'maxManaGainDelta') || 0));
     if (p.flags.nextMaxManaDelta) { gain += p.flags.nextMaxManaDelta; p.flags.nextMaxManaDelta = 0; }
     p.maxMana = Math.max(0, p.maxMana + gain);
-    if (this.status(pIdx, 'manaPersists')) p.mana += p.maxMana; else p.mana = p.maxMana;
+    // 緊急停止（2026-12 工房の調整b）: このターン開始時はマナが回復しない（最大マナは増える）
+    const noRefill = !!p.flags.noManaRefillNext; delete p.flags.noManaRefillNext;
+    if (noRefill) this.addLog(p.name + 'のマナは回復しなかった');
+    else if (this.status(pIdx, 'manaPersists')) p.mana += p.maxMana; else p.mana = p.maxMana;
     if (this.status(pIdx, 'manaDoubleAtStart')) p.mana *= 2;
     if (firstTurn && p.flags.firstTurnManaBonus) { p.mana += p.flags.firstTurnManaBonus; p.flags.firstTurnManaBonus = 0; }
+    // 火喰い竜・溶岩の巨竜（2026-12 工房の調整b）: 「次のターン、相手が使えるマナを減らす」
+    if (p.flags.nextTurnManaDown) {
+      const down = Math.min(p.mana, p.flags.nextTurnManaDown); delete p.flags.nextTurnManaDown;
+      p.mana -= down; if (down) this.addLog(p.name + 'の使えるマナ-' + down);
+    }
     this.emit('manaChange', { who: pIdx, mana: p.mana, maxMana: p.maxMana, delta: 0 });
     this.addLog(p.name + 'のマナ：' + p.mana + '/' + p.maxMana);
     // chain: reset unless chainPersists, or ライジン left half of it at the end of the last turn; relics may start with chain>0 (雷の欠片)
@@ -159,7 +167,20 @@
     this.phase = 'main';
     // snapshot "start of turn" = after mana/draw, before onTurnStart triggers (巻き戻しの鐘 / 時間逆行 restore here)
     this.pushTurnSnapshot();
-    // 時をかける女戦士: 朧 that come back at the start of this player's turn
+    // 時をかける女戦士（2026-12 工房の調整b）: 除外したカード自身が、この人のターン開始時に場に戻る
+    const selfBack = p.flags.returnSelfAtTurnStart;
+    if (selfBack && selfBack.length) {
+      delete p.flags.returnSelfAtTurnStart;
+      for (let i = 0; i < selfBack.length && this.winner === null; i++) {
+        const inst = this.findCard(selfBack[i]);
+        if (!inst || inst.zone !== 'exile') continue;
+        if (p.board.length >= this.status(pIdx, 'maxBoard')) { this.addLog(p.name + 'の場はいっぱいだ'); continue; }
+        this.removeFromZone(inst);
+        this.addLog(G.CardDB.get(inst.defId).name + 'が時を越えて戻ってきた');
+        await ctx.summon(inst, p);
+      }
+    }
+    // 朧 that come back at the start of this player's turn
     const back = p.flags.returnAtTurnStart;
     if (back && back.length) {
       delete p.flags.returnAtTurnStart;
@@ -185,6 +206,12 @@
     this.phase = 'end';
     this.emit('turnEnd', { who: pIdx, turn: this.turn });
     await this.trigger('onTurnEnd', { who: pIdx, turn: this.turn });
+    // 炎翼の伝令（2026-12 工房の調整b）: 伝令が出したモンスターはターン終了時に手札に戻る
+    const back = this.monstersOf(pIdx).filter(function (m) { return !m.isPhantom && m.flags.returnToHandAtTurnEnd === pIdx; });
+    for (let i = 0; i < back.length && this.winner === null; i++) {
+      delete back[i].flags.returnToHandAtTurnEnd;
+      if (this.isInPlay(back[i])) await ctx.returnToHand(back[i]);
+    }
     // hand limit
     if (this.winner === null) await this.enforceHandLimit(pIdx);
     // chain reset (unless 世界を貫く雷); ライジン: it drops to half instead of 0 and stays into the next turn
@@ -218,6 +245,17 @@
       m.buffs = m.buffs.filter(function (b) { return !(b.until && b.until.player === pIdx); });
       if (m.flags.tempKw && m.flags.tempKw.until === pIdx) delete m.flags.tempKw;
     });
+    // 影の掏摸: 「次の相手のターン終了時まで」のコスト+N は、その人のターンの終わりに消える
+    const nowTurn = this.turn;
+    for (let i = 0; i < 2; i++) {
+      const pl = this.players[i];
+      [pl.hand, pl.deck, pl.grave, pl.exile].forEach(function (arr) {
+        arr.forEach(function (c) {
+          const t = c.flags && c.flags.tempCostUp;
+          if (t && t.until === pIdx && t.setTurn < nowTurn) delete c.flags.tempCostUp;
+        });
+      });
+    }
     // reserves targeting this player expire; statuses bound to this turn expire
     await this.expireReserves(pIdx);
     this.expireStatuses(pIdx);

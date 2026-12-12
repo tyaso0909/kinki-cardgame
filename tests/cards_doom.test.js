@@ -39,7 +39,7 @@
     const names = ['墓場の骸骨兵', '呪いを運ぶ鴉', '墓守の死霊術師', '骨の祭司', '終末の鍵・第一', '終末の鍵・第二', '終末の鍵・第三', '呪詛の囁き', '生け贄の儀', '血の契約',
       '封印破り', '呪いの刻印', '死者の行進', '終末の鍵・第四', '蘇りし不死の王', '呪詛の爆発', '屍山の巨人', '死者の国', '呪詛返し',
       '終末の鍵・第五', '封印の解放者', '冥王の宣告', '冥界の門番', '終末の預言書', '終末への門'];
-    const costs = [1, 2, 3, 2, 1, 2, 2, 0, 0, 0, 2, 2, 1, 3, 5, 3, 6, 3, 1, 4, 4, 5, 7, 9, 2];
+    const costs = [0, 2, 3, 2, 1, 2, 2, 0, 0, 0, 2, 2, 1, 3, 4, 3, 6, 3, 1, 4, 4, 5, 7, 9, 2]; // 2026-12b: 骸骨兵0・不死の王4
     const rar = ['common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common',
       'rare', 'rare', 'rare', 'rare', 'rare', 'rare', 'legend', 'legend', 'legend', 'legend', 'taboo', 'common'];
     IDS.forEach(function (id, i) {
@@ -75,14 +75,17 @@
 
   test('骸骨兵/鴉/刻印/囁き: curse sources', async function () {
     const g = await T.sandbox({ p0: { hand: ['doom_08'], board: ['doom_01', 'doom_02'], crests: ['doom_12'], mana: 5, deck: deck(3) }, p1: { hand: ['tb_zero', 'tb_zero'], deck: deck(3) } });
-    eq(g.players[1].curse, 1, '刻印 already ticked at the sandbox turn start');
-    await play(g, 0, 'doom_08'); eq(g.players[1].curse, 3);
-    await g.makeCtx(0, null).destroy(byDef(g.players[0].board, 'doom_01')); eq(g.players[1].curse, 4);
+    // 2026-12b: 刻印は「相手に呪詛を付与するたび+1」
+    eq(g.players[1].curse, 0, '刻印 no longer ticks at turn start');
+    await play(g, 0, 'doom_08'); eq(g.players[1].curse, 3, '囁き 2 + 刻印 1');
+    await g.makeCtx(0, null).destroy(byDef(g.players[0].board, 'doom_01')); eq(g.players[1].curse, 5, '骸骨兵 1 + 1');
     await g.endTurn(0);
     g.players[1].mana = 5;
-    await play(g, 1, 'tb_zero'); await play(g, 1, 'tb_zero'); eq(g.players[1].curse, 6, '鴉: +1 per enemy spell');
+    await play(g, 1, 'tb_zero'); await play(g, 1, 'tb_zero'); eq(g.players[1].curse, 9, '鴉: +1 (+1) per enemy spell');
     eq(g.players[0].curse, 0, 'my own spells do not trigger my 鴉');
-    await g.endTurn(1); eq(g.players[1].curse, 7, '刻印 at my turn start');
+    await g.endTurn(1); eq(g.players[1].curse, 9, 'nothing at my turn start');
+    await g.makeCtx(1, null).addCurse(g.players[0], 2);
+    eq(g.players[0].curse, 2, '刻印 only boosts curses its owner gives');
   });
 
   test('死霊術師 / 第三の鍵 / 死者の国 revive; 骨の祭司 & 封印庫 tutor keys', async function () {
@@ -98,7 +101,7 @@
     const g = await T.sandbox({ p0: { hand: ['doom_09', 'doom_10'], board: ['tb_vanilla'], crests: ['doom_13'], mana: 0, deck: deck(5) } });
     await play(g, 0, 'doom_09', { targets: [g.players[0].board[0].uid] });
     eq(g.players[0].board.length, 0); eq(g.players[0].mana, 3, '+2 +1 (行進)'); eq(g.players[0].hand.length, 2);
-    await play(g, 0, 'doom_10'); eq(g.players[0].life, 36); eq(g.players[0].hand.length, 3);
+    await play(g, 0, 'doom_10'); eq(g.players[0].life, 38, '2026-12b: 2 life'); eq(g.players[0].hand.length, 3);
   });
 
   test('封印破り removes an enemy seal; sealsProtected blocks', async function () {
@@ -142,18 +145,20 @@
     eq(g.players[1].flags.gateUses || 0, 0);
   });
 
-  test('蘇りし不死の王 returns for 5 life (chooser agrees); not when life ≤5', async function () {
+  test('蘇りし不死の王 (2026-12b): 5/5 lifesteal; on death pay 3 life → a 朧 of it (chooser agrees); not when life ≤3', async function () {
     const g = await T.sandbox({ p0: { board: ['doom_15'], life: 20 } });
     await g.makeCtx(0, null).destroy(g.players[0].board[0]);
-    eq(g.players[0].board.length, 1); eq(g.players[0].life, 15);
-    const g2 = await T.sandbox({ p0: { board: ['doom_15'], life: 5 } });
+    eq(g.players[0].board.length, 1); eq(g.players[0].life, 17);
+    ok(g.players[0].board[0].oboro, 'a 朧 came out'); eq(g.players[0].grave.length, 1, 'the original stays in the grave');
+    ok(g.hasKeyword(g.players[0].board[0], 'lifesteal'));
+    const g2 = await T.sandbox({ p0: { board: ['doom_15'], life: 3 } });
     await g2.makeCtx(0, null).destroy(g2.players[0].board[0]);
-    eq(g2.players[0].board.length, 0); eq(g2.players[0].life, 5);
+    eq(g2.players[0].board.length, 0); eq(g2.players[0].life, 3);
   });
 
   test('呪詛の爆発 / 呪詛返し / 冥王の宣告', async function () {
     const g = await T.sandbox({ p0: { hand: ['doom_16', 'doom_20', 'doom_23'], mana: 10, curse: 4 }, p1: { curse: 3 } });
-    await play(g, 0, 'doom_16'); eq(g.players[1].life, 34);
+    await play(g, 0, 'doom_16'); eq(g.players[1].life, 31, '3 × 3 (2026-12b)');
     await play(g, 0, 'doom_20'); eq(g.players[0].curse, 0); eq(g.players[1].curse, 7);
     await play(g, 0, 'doom_23'); eq(g.players[1].curse, 14);
   });
@@ -169,7 +174,7 @@
     await play(g2, 0, 'doom_17'); eq(g2.players[0].board.length, 0, '0/0 dies');
   });
 
-  test('死者の国: destroyed monsters return at owner next turn start (both sides)', async function () {
+  test('死者の国 (2026-12b): at my turn start, my monsters destroyed during my previous turn come back (both players)', async function () {
     const g = await T.sandbox({ p0: { hand: ['doom_19'], board: ['tb_vanilla'], grave: ['tb_cheap'], mana: 10, deck: deck(4) }, p1: { board: ['tb_vanilla'], deck: deck(4) } });
     await play(g, 0, 'doom_19');
     eq(g.players[0].board.length, 2, '展開時 revive');
@@ -178,10 +183,16 @@
     await ctx.destroy(g.players[1].board[0]);
     eq(g.players[0].board.length, 1); eq(g.players[1].board.length, 0);
     await g.endTurn(0);
-    eq(g.players[1].board.length, 1, 'enemy monster returned at their turn start');
+    eq(g.players[1].board.length, 0, 'theirs was destroyed during MY turn → it does not come back');
     eq(g.players[0].board.length, 1, 'mine not yet');
+    // during their turn, one of theirs and one of mine are destroyed
+    g.addCard(1, 'tb_vanilla', 'board');
+    await ctx.destroy(g.players[1].board[0]);
+    await ctx.destroy(g.players[0].board[0]);
     await g.endTurn(1);
-    eq(g.players[0].board.length, 2, 'mine returned');
+    eq(g.players[0].board.length, 1, 'mine (destroyed in my turn) returned; the one destroyed in their turn did not');
+    await g.endTurn(0);
+    eq(g.players[1].board.length, 1, 'theirs destroyed during their own turn returned at their next turn start');
   });
 
   test('封印の解放者: tutors a crest; no longer a wild key', async function () {

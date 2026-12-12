@@ -78,7 +78,7 @@
   const DEFS = [
     // ================================================================ 加速（炎竜）
     { id: 'accel_36', name: '炎竜の幼体', type: 'monster', lineage: 'accel', role: 'fuel', rarity: 'common',
-      cost: 2, atk: 1, hp: 2, tags: ['dragon'],
+      cost: 1, atk: 1, hp: 2, tags: ['dragon'], // 2026-12 工房の調整b: コスト2→1
       text: '1/2。召喚時、手札の竜1枚のコスト-2',
       effects: { onSummon: function (ctx) { return reduceHandDragon(ctx, 2); } } },
     { id: 'accel_37', name: '竜の咆哮', type: 'spell', lineage: 'accel', role: 'finisher', rarity: 'rare',
@@ -92,24 +92,26 @@
     { id: 'accel_38', name: '原初の焔竜', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: 12/12、場の竜1体につきコスト-2
       cost: 9, atk: 12, hp: 12, keywords: ['rush'], tags: ['dragon', 'finisher'],
-      text: '12/12。速攻。自分の場の竜1体につき、このカードのコスト-2。召喚時、自分の場の他の竜すべてに速攻と+3/+3',
+      // 2026-12 工房の調整b: 召喚時の強化 → 常在（場にいる間、自分の他の竜は速攻と+3/+3）
+      text: '12/12。速攻。自分の場の竜1体につき、このカードのコスト-2。常在：自分の場の他の竜すべてに速攻と+3/+3を与える',
       flavor: '最初の火は、竜が吐いた。',
-      effects: { costMod: function (ctx) { return -2 * ctx.monstersOf(ctx.me).filter(isDragon).length; }, onSummon: async function (ctx) {
-        const list = myDragons(ctx).filter(function (m) { return m !== ctx.card; });
-        for (let i = 0; i < list.length; i++) { ctx.addKeyword(list[i], 'rush'); await ctx.buff(list[i], { atk: 3, hp: 3 }); }
-      } } },
+      effects: { costMod: function (ctx) { return -2 * ctx.monstersOf(ctx.me).filter(isDragon).length; },
+        auraFor: function (game, src, m) {
+          if (src === m || m.owner !== src.owner || src.zone !== 'board' && src.zone !== 'phantoms' || !isDragon(m)) return null;
+          return { atk: 3, hp: 3, keywords: ['rush'] };
+        } } },
     // ================================================================ 循環（水竜・書）
     { id: 'cycle_31', name: '潮騒の子竜', type: 'monster', lineage: 'cycle', role: 'fuel', rarity: 'common',
       cost: 1, atk: 1, hp: 2, tags: ['dragon'],
       text: '1/2。召喚時、山札から竜1枚を探して手札に加える',
       effects: { onSummon: Fx.tutor(function (c, d) { return d.tags.indexOf('dragon') >= 0; }, { prompt: '手札に加える竜を選ぶ' }) } },
     { id: 'cycle_32', name: '竜の書庫', type: 'crest', lineage: 'cycle', role: 'engine', rarity: 'rare',
-      cost: 3, text: '自分が竜を出すたび、カードを2枚引く',
+      cost: 2, text: '自分が竜を出すたび、カードを2枚引く', // 2026-12 工房の調整b: コスト3→2
       effects: { onMonsterSummoned: async function (ctx, ev) { if (ev.card && isDragon(ev.card)) await ctx.draw(2); } } },
     { id: 'cycle_33', name: '大渦の古竜', type: 'monster', lineage: 'cycle', role: 'engine', rarity: 'legend',
       // 2026-12 工房の調整: 10/10・守護、墓地3枚につきコスト-1、戻した竜のコスト合計を相手のモンスター（古い順）→相手に割り振る
       cost: 9, atk: 10, hp: 10, keywords: ['guard'], tags: ['dragon'],
-      text: '10/10。守護。墓地3枚につきコスト-1。召喚時、墓地の竜を全て手札に戻し、そのコスト分のダメージを相手側に割り振る',
+      text: '10/10。守護。墓地3枚につきコスト-1。召喚時、墓地の竜を全て手札に戻し、そのコスト分のダメージを相手の場のすべてのモンスターと相手に割り振る', // 2026-12 工房の調整b: 文言
       flavor: '渦の底には、沈んだ竜の数だけ目がある。',
       effects: {
         costMod: function (ctx) { return -Math.floor(ctx.me.grave.length / 3); },
@@ -141,17 +143,17 @@
       effects: { onSummon: Fx.addChain(1) } },
     { id: 'chain_33', name: '迅雷の竜翼', type: 'spell', lineage: 'chain', role: 'finisher', rarity: 'rare',
       cost: 1, tags: ['finisher'],
-      text: 'このターン、自分の竜すべてに速攻と連撃を与える',
+      text: 'このターン、自分の竜すべてに連撃を与える', // 2026-12 工房の調整b: 速攻を与えるのをやめた
       effects: { onPlay: function (ctx) {
         const list = myDragons(ctx);
         if (!list.length) { ctx.log('場に竜がいない'); return; }
-        list.forEach(function (m) { ctx.addKeywordsThisTurn(m, ['rush', 'double']); });
+        list.forEach(function (m) { ctx.addKeywordsThisTurn(m, ['double']); });
       } } },
     { id: 'chain_34', name: '万雷の竜神', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: この戦闘中に使ったカード1枚につきコスト-1、ダメージは連鎖数×2
       // 2026-12-10: 軽減はキーワード「蓄積」に
       cost: 10, atk: 10, hp: 10, keywords: ['rush', 'accumulate'], tags: ['dragon', 'finisher'],
-      text: '10/10。速攻・蓄積。召喚時、連鎖数×2ダメージを相手と相手のモンスターすべてに',
+      text: '10/10。速攻・蓄積。召喚時、連鎖数×2ダメージを相手と相手のモンスターすべてに与える', // 2026-12 工房の調整b: 文言
       flavor: '雷鳴の数だけ、神は大きくなる。',
       effects: { onSummon: async function (ctx) {
         const n = ctx.chainOf(ctx.me) * 2;
@@ -186,8 +188,8 @@
       } },
     // ================================================================ 複製（幻竜）
     { id: 'copy_32', name: '鏡鱗の子竜', type: 'monster', lineage: 'copy', role: 'fuel', rarity: 'common',
-      cost: 2, atk: 1, hp: 1, tags: ['dragon', 'phantomMaker'],
-      text: '1/1。召喚時、このカードの幻影を2体出す（幻影も竜）',
+      cost: 2, atk: 1, hp: 2, tags: ['dragon', 'phantomMaker'], // 2026-12 工房の調整b: 体力1→2
+      text: '1/2。召喚時、このカードの幻影を2体出す（幻影も竜）',
       effects: { onSummon: Fx.phantomOfSelf(2) } },
     { id: 'copy_33', name: '竜の映し身', type: 'spell', lineage: 'copy', role: 'fuel', rarity: 'rare',
       cost: 2, tags: ['phantomMaker'],
@@ -196,8 +198,9 @@
       effects: { onPlay: Fx.phantomOfTarget(3) } },
     { id: 'copy_34', name: '千鏡の幻竜', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: 6/8・速攻・守護（連撃なし）。幻影が出るたびにこのカードの幻影を出す（幻影も同じ効果を持つので、上限30体まで連なる）
-      cost: 8, atk: 6, hp: 8, keywords: ['rush', 'guard'], tags: ['dragon', 'phantomMaker', 'finisher'],
-      text: '6/8。速攻・守護。常在：自分の場に幻影が出るたび、このモンスターの幻影を1体出す（幻影も同じ効果を持つ）',
+      // 2026-12 工房の調整b: 速攻・守護 → 貫通・突進
+      cost: 8, atk: 6, hp: 8, keywords: ['pierce', 'charge'], tags: ['dragon', 'phantomMaker', 'finisher'],
+      text: '6/8。貫通・突進。常在：自分の場に幻影が出るたび、このモンスターの幻影を1体出す（幻影も同じ効果を持つ）',
       effects: { onPhantomCreated: async function (ctx, ev) {
         if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
         const p = ctx.game.players[ctx.card.owner];
@@ -221,21 +224,12 @@
         if (n > 0) await ctx.addCurse(ctx.opp, n);
       } } },
     { id: 'doom_35', name: '封じられし古竜', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'legend',
-      cost: 3, atk: 12, hp: 12, tags: ['dragon', 'finisher'],
-      text: '12/12。封印：自分の墓地のカードが10枚以上になるまで攻撃できない。封印は一度解けたら戻らない',
+      // 2026-12 工房の調整b: 加護・不可侵。「封印」をなくし、墓地が10枚以上のあいだだけ攻撃できる（減ればまた攻撃できない）
+      cost: 3, atk: 12, hp: 12, keywords: ['ward', 'untouchable'], tags: ['dragon', 'finisher'],
+      text: '12/12。加護・不可侵。自分の墓地のカードが10枚以上になるまで攻撃できない',
       flavor: '鎖は十本目から、竜のほうを怖がり始める。',
-      // 墓地10枚で封印解除（inst.flags.unsealed）。一度解ければ墓地が減っても攻撃できる
       effects: {
-        attackCondition: function (game, inst) {
-          if (inst.flags && inst.flags.unsealed) return true;
-          if (game.players[inst.owner].grave.length >= 10) { inst.flags = inst.flags || {}; inst.flags.unsealed = true; return true; }
-          return false;
-        },
-        onCardToGrave: function (ctx) {
-          const inst = ctx.card;
-          if (!inst || inst.zone !== 'board' || (inst.flags && inst.flags.unsealed)) return;
-          if (ctx.game.players[inst.owner].grave.length >= 10) { inst.flags = inst.flags || {}; inst.flags.unsealed = true; ctx.log('封じられし古竜の封印が解けた'); }
-        }
+        attackCondition: function (game, inst) { return game.players[inst.owner].grave.length >= 10; }
       } },
     // ================================================================ 汎用
     { id: 'gen_44', name: '竜狩りの大弩', type: 'spell', lineage: 'generic', role: 'disrupt', rarity: 'rare',
@@ -258,19 +252,23 @@
     // ================================================================ 禁忌の竜（6）
     taboo({ id: 'accel_39', name: '禁忌の劫火竜', lineage: 'accel', linName: '加速', atk: 15, hp: 15, keywords: ['rush', 'pierce'],
       // 2026-12 工房の調整: 召喚時、最大マナを禁忌召喚で破壊したモンスターのコストの合計だけ増やす
-      text: '15/15。速攻・貫通。召喚時、最大マナ+破壊した2体のコスト。マナを全回復し、今ターン得たマナ分のダメージ',
+      // 2026-12 工房の調整b: ダメージは召喚時ではなく、常在で自分のターン終了時に（このターン効果で得たマナの分）
+      text: '15/15。速攻・貫通。召喚時、最大マナを破壊した2体のコスト分増やす。その後マナを全回復する。常在：自分のターン終了時、このターン得たマナ分のダメージを相手に与える',
       flavor: '世界の終わりは、まず空を焼く。',
       effects: { onSummon: async function (ctx) {
         const sac = (ctx.card.flags && ctx.card.flags.tabooSacCost) || 0;
         if (sac > 0) ctx.gainMaxMana(sac);
         const d = ctx.me.maxMana - ctx.me.mana;
         if (d > 0) await ctx.gainMana(d);
+      }, onTurnEnd: async function (ctx, ev) {
+        if (ev.who !== ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
         const n = ctx.me.manaGainedThisTurn;
         if (n > 0 && ctx.game.winner === null) await ctx.damage(ctx.opp, n);
       } } }),
-    taboo({ id: 'cycle_34', name: '禁忌の万巻竜', lineage: 'cycle', linName: '循環', atk: 12, hp: 12,
+    taboo({ id: 'cycle_34', name: '禁忌の万巻竜', lineage: 'cycle', linName: '循環', atk: 12, hp: 12, keywords: ['guard', 'ward'],
       // 2026-12 工房の調整: 手札の枚数×5ダメージ、常在：自分の手札のカードのコスト-1
-      text: '12/12。召喚時、5枚引き、手札の枚数×5ダメージを相手に与える。常在：自分の手札のコスト-1',
+      // 2026-12 工房の調整b: 守護・加護
+      text: '12/12。守護・加護。召喚時、5枚引き、手札の枚数×5ダメージを相手に与える。常在：自分の手札のコスト-1',
       flavor: '読まれなかった頁から、竜は生まれる。',
       effects: { grants: [{ key: 'costDelta', value: -1 }], onSummon: async function (ctx) {
         await ctx.draw(5);
@@ -298,15 +296,16 @@
       flavor: '覗き込んだ数だけ、竜はいる。',
       effects: { onSummon: Fx.phantomOfSelf(5), grants: [{ key: 'phantomRush', value: true }] } }),
     taboo({ id: 'doom_36', name: '禁忌の黄泉竜', lineage: 'doom', linName: '終焉', atk: 13, hp: 13, keywords: ['ward'],
-      text: '13/13。加護。召喚時、相手に呪詛10。常在：相手のモンスターが破壊されるたび、相手に呪詛3',
+      // 2026-12 工房の調整b: 相手のモンスター → お互いの場のモンスター
+      text: '13/13。加護。召喚時、相手に呪詛10。常在：お互いの場のモンスターが破壊されるたび、相手に呪詛3を付与する',
       flavor: '黄泉の門は、竜の口の形をしている。',
       effects: {
         onSummon: Fx.curse(10),
         scope: 'any',
         onMonsterDestroyed: async function (ctx, ev) {
           const me = ctx.card.owner;
-          if (ev.who === me || !ctx.game.isInPlay(ctx.card)) return;
-          await ctx.game.makeCtx(me, ctx.card).addCurse(ctx.game.players[ev.who], 3);
+          if (!ctx.game.isInPlay(ctx.card)) return;
+          await ctx.game.makeCtx(me, ctx.card).addCurse(ctx.game.players[1 - me], 3);
         }
       } })
   ];

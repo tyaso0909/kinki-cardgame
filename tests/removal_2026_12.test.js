@@ -71,7 +71,7 @@
     eq(C('gen_38').cost, 2); eq(C('accel_42').cost, 4); eq(C('accel_11').cost, 0); eq(C('chain_29').cost, 1); eq(C('gen_36').cost, 0);
     eq(C('gen_19').cost, 2); eq(C('copy_37').cost, 2); eq(C('copy_29').cost, 0); eq(C('gen_09').cost, 1); eq(C('gen_04').cost, 1); eq(C('chain_14').cost, 3);
     eq(C('doom_27').cost, 4); eq(C('doom_27').atk, 6); ok(C('doom_27').keywords.indexOf('charge') >= 0);
-    eq(C('gen_23').atk, 2);
+    eq(C('gen_23').atk, 1, '2026-12b: 1/4・守護');
     eq(C('time_25').name, '閉ざされた未来');
   });
 })(globalThis.G = globalThis.G || {});

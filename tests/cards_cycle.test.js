@@ -14,6 +14,8 @@
     return r;
   }
   const filler = function (n, id) { return new Array(n).fill(id || 'cycle_01'); };
+  // 2026-12b: 永劫の書は「山札の一番上に戻る」になった。手札に戻る仕組み（spellsReturnToHand）はテスト用の紋章で見る
+  if (!DB.has('tcy_book')) DB.register({ id: 'tcy_book', name: 'テスト用・手札に戻る書', type: 'crest', cost: 0, effects: { grants: [{ key: 'spellsReturnToHand', value: true }] } });
 
   test('cycle: all 25 cards registered with SPEC names/costs/rarities', function () {
     const spec = [
@@ -23,7 +25,7 @@
       ['忘却の波', 2, 'common', 'spell'], ['深淵の問い', 1, 'common', 'spell'], ['言霊の洪水', 0, 'common', 'spell'],
       ['満ちる書架', 2, 'common', 'crest'], ['大図書館の司書長', 4, 'rare', 'monster'], ['流転の水竜', 6, 'rare', 'monster'],
       ['巻き戻しの泉', 2, 'rare', 'spell'], ['溢れ出す記憶', 3, 'rare', 'spell'], ['沈む書庫', 3, 'rare', 'crest'],
-      ['底なしの湖', 2, 'rare', 'field'], ['逆巻く大海嘯', 4, 'rare', 'spell'], ['永劫の書', 5, 'legend', 'crest'],
+      ['底なしの湖', 2, 'rare', 'field'], ['逆巻く大海嘯', 4, 'rare', 'spell'], ['永劫の書', 3, 'legend', 'crest'],
       ['時を綴る大賢者', 5, 'legend', 'monster'], ['書喰らいの海魔', 8, 'legend', 'monster'], ['全知の雫', 3, 'legend', 'spell'],
       ['終わりなき頁', 6, 'taboo', 'crest']
     ];
@@ -86,8 +88,8 @@
   test('知識の泉水 / 潮の満ち引き / 溢れ出す記憶', async function () {
     const g = await T.sandbox({ p0: { hand: ['cycle_05', 'cycle_06', 'cycle_17', 'cycle_01'], mana: 10, deck: filler(12) } });
     await play(g, 0, 'cycle_05'); eq(g.players[0].hand.length, 5);
-    await play(g, 0, 'cycle_06'); eq(g.players[0].hand.length, 4, 'returned 4, drew 4');
-    eq(g.players[0].deck.length, 10 + 4 - 4);
+    await play(g, 0, 'cycle_06'); eq(g.players[0].hand.length, 5, 'returned 4, drew 4 + 1 (2026-12b)');
+    eq(g.players[0].deck.length, 10 + 4 - 5);
     const g2 = await T.sandbox({ p0: { hand: ['cycle_17', 'cycle_01'], mana: 3, deck: filler(12) } });
     await play(g2, 0, 'cycle_17'); eq(g2.players[0].hand.length, 7);
   });
@@ -174,10 +176,10 @@
     eq(g.players[1].life, 40 - 14, '2026-12: 2 per grave card'); eq(g.players[0].deck.length, 7); eq(g.players[0].grave.length, 1, 'the spell itself lands after');
   });
 
-  test('永劫の書: spells return to hand instead of grave', async function () {
-    const g = await T.sandbox({ p0: { crests: ['cycle_21'], hand: ['cycle_12'], mana: 1 } });
+  test('永劫の書 (2026-12b): spells go back on top of the deck instead of the grave', async function () {
+    const g = await T.sandbox({ p0: { crests: ['cycle_21'], hand: ['cycle_12'], mana: 1, deck: filler(3) } });
     await play(g, 0, 'cycle_12');
-    ok(byDef(g.players[0].hand, 'cycle_12')); eq(g.players[0].grave.length, 0);
+    eq(g.players[0].deck[0].defId, 'cycle_12'); eq(g.players[0].grave.length, 0); ok(!byDef(g.players[0].hand, 'cycle_12'));
   });
 
   test('時を綴る大賢者 / 全知の雫', async function () {
@@ -201,18 +203,21 @@
     eq(g.players[1].life, 40 - 20, '10 grave cards → 2 × 10');
   });
 
-  test('終わりなき頁: grave cards are playable like hand (no exile after)', async function () {
+  test('終わりなき頁 (2026-12b): grave cards are playable (cost paid); a spell played from the grave goes to the bottom of the deck', async function () {
     const g = await T.sandbox({ p0: { crests: ['cycle_25'], grave: ['cycle_05', 'cycle_01'], mana: 5, deck: filler(3) } });
     const pl = g.getPlayable(0);
     eq(pl.length, 2); ok(pl.every(function (x) { return x.from === 'grave'; }));
+    const m = g.players[0].mana;
     await play(g, 0, 'cycle_05');
-    eq(g.players[0].hand.length, 2); eq(g.players[0].exile.length, 0); eq(g.players[0].grave.length, 2, 'spell returns to grave');
-    await play(g, 0, 'cycle_01'); eq(g.players[0].board.length, 1);
+    eq(g.players[0].mana, m - DB.get('cycle_05').cost, 'cost paid');
+    eq(g.players[0].hand.length, 2); eq(g.players[0].exile.length, 0); eq(g.players[0].grave.length, 1, 'not back to the grave');
+    eq(g.players[0].deck[g.players[0].deck.length - 1].defId, 'cycle_05', 'bottom of the deck');
+    await play(g, 0, 'cycle_01'); eq(g.players[0].board.length, 1, 'monsters from the grave come into play as usual');
   });
 
   // ---- combos ----------------------------------------------------------------
   test('コンボ 永劫ループ: 永劫の書 + 火種 → infinite mana/draw, loop detected, 言霊の洪水 finisher', async function () {
-    const g = await T.sandbox({ p0: { crests: ['cycle_21'], hand: ['accel_06', 'cycle_12'], mana: 0, deck: filler(40, 'cycle_01') }, p1: { life: 40 } });
+    const g = await T.sandbox({ p0: { crests: ['tcy_book'], hand: ['accel_06', 'cycle_12'], mana: 0, deck: filler(40, 'cycle_01') }, p1: { life: 40 } });
     // each 火種 play: +1 mana, +1 card. The hand grows every pass so the structural loop detector stays quiet
     // (see the next test for the detected form); here we verify the engine itself and the finisher.
     for (let i = 0; i < 10; i++) await play(g, 0, 'accel_06');
@@ -229,7 +234,7 @@
   test('コンボ 永劫ループ (detected form): 永劫の書 + 魔力奔流 → loop detected, runLoop, 焦熱解放 X finisher', async function () {
     // 火種 grows the hand each pass so the structural hash differs and the detector stays quiet (correct: the state
     // is not cycling). 永劫の書 + 魔力奔流 leaves hand/grave identical each pass → detected as a 1-card loop.
-    const g = await T.sandbox({ p0: { crests: ['cycle_21'], hand: ['accel_16', 'accel_09'], mana: 1 }, p1: { life: 300 } });
+    const g = await T.sandbox({ p0: { crests: ['tcy_book'], hand: ['accel_16', 'accel_09'], mana: 1 }, p1: { life: 300 } });
     const rec = T.record(g, ['loopDetected']);
     for (let i = 0; i < 3; i++) await play(g, 0, 'accel_16');
     eq(rec.count('loopDetected'), 1, 'single-card loop detected');

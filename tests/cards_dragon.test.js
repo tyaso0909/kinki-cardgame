@@ -51,14 +51,20 @@
     void c1;
   });
 
-  test('禁忌の劫火竜: refill mana, damage = mana gained; 15/15 rush pierce', async function () {
-    const g = await T.sandbox({ p0: { hand: ['accel_39'], board: ['accel_01', 'accel_01'], mana: 2, maxMana: 10, deck: filler(5) } });
+  test('禁忌の劫火竜 (2026-12b): refill mana on summon; at my turn end, damage = mana gained this turn; 15/15 rush pierce', async function () {
+    const g = await T.sandbox({ p0: { hand: ['accel_39'], board: ['accel_01', 'accel_01'], mana: 2, maxMana: 10, deck: filler(5) }, p1: { deck: filler(5) } });
     const card = byDef(g.players[0].hand, 'accel_39');
     await g.useAbility(0, card.uid, []);
     const d = mon(g, 0, 'accel_39');
     ok(d && d.oboro); eq(g.players[0].mana, 10);
-    eq(g.players[1].life, 40 - g.players[0].manaGainedThisTurn);
+    eq(g.players[1].life, 40, 'no damage on summon');
     ok(g.canAttackWith(0, d), 'rush');
+    const gained = g.players[0].manaGainedThisTurn;
+    ok(gained > 0);
+    await g.endTurn(0);
+    eq(g.players[1].life, 40 - gained, 'turn end: mana gained this turn');
+    await g.endTurn(1);
+    eq(g.players[1].life, 40 - gained, 'nothing at the opponent turn end');
   });
 
   test('禁忌の万巻竜 (2026-12): draw 5, then damage = hand×5 (no mill); my hand costs −1', async function () {
@@ -133,7 +139,7 @@
     const hatch = mon(g, 0, 'chain_32');
     ok(g.hasKeyword(hatch, 'charge'));
     await play(g, 0, 'chain_33');
-    ok(g.hasKeyword(hatch, 'rush') && g.hasKeyword(hatch, 'double')); eq(hatch.attacksLeft, 2);
+    ok(g.hasKeyword(hatch, 'double') && !g.hasKeyword(hatch, 'rush'), '2026-12b: 連撃だけ'); eq(hatch.attacksLeft, 2);
     eq(g.costOf(0, byDef(g.players[0].hand, 'chain_34')), 10 - 2, '2026-12: −1 per card played this battle');
     await play(g, 0, 'chain_34');
     const n = g.players[0].chain;
@@ -163,14 +169,14 @@
     eq(g.players[0].phantoms.length, 2); ok(g.isDragon(g.players[0].phantoms[0]), 'phantoms are dragons');
     await play(g, 0, 'copy_33', { targets: [mon(g, 0, 'copy_32').uid] });
     eq(g.players[0].phantoms.length, 5);
-    await play(g, 0, 'copy_34'); // 2026-12: 6/8 rush+guard, nothing on summon
+    await play(g, 0, 'copy_34'); // 2026-12b: 6/8 貫通・突進, nothing on summon
     eq(g.players[0].phantoms.length, 5);
-    const k = mon(g, 0, 'copy_34'); ok(g.hasKeyword(k, 'rush') && g.hasKeyword(k, 'guard'));
+    const k = mon(g, 0, 'copy_34'); ok(g.hasKeyword(k, 'pierce') && g.hasKeyword(k, 'charge') && !g.hasKeyword(k, 'guard'));
     await play(g, 0, 'copy_33', { targets: [mon(g, 0, 'copy_32').uid] });
     eq(g.players[0].phantoms.length, G.Engine.Game.PHANTOM_CAP, 'each new phantom brings a 千鏡 phantom, which does the same → up to the cap');
   });
 
-  test('終焉: 骨竜の幼体 / 竜葬の儀 / 封じられし古竜 (unsealed at 10 grave cards, stays unsealed)', async function () {
+  test('終焉: 骨竜の幼体 / 竜葬の儀 / 封じられし古竜 (2026-12b: attacks only while 10+ cards are in my grave)', async function () {
     const g = await T.sandbox({ p0: { hand: ['doom_34', 'accel_14'], board: ['doom_33', { id: 'doom_35', summonedTurn: 0 }], mana: 30, deck: filler(5) }, p1: { deck: filler(5) } });
     const drake = byDef(g.players[0].hand, 'accel_14'); const c0 = g.costOf(0, drake);
     const old = mon(g, 0, 'doom_35');
@@ -185,10 +191,11 @@
     await g2.makeCtx(0, null).discard(1, 0).catch(function () {});
     await g2.makeCtx(0, null).mill(1, 0);
     eq(g2.players[0].grave.length, 10);
-    ok(o2.flags.unsealed, 'unsealed the moment the 10th card hit the grave');
-    // shrink the grave: stays unsealed
+    ok(g2.canAttackWith(0, o2), '10 in the grave → can attack');
+    ok(g2.hasKeyword(o2, 'ward') && g2.hasKeyword(o2, 'untouchable'), '加護・不可侵');
+    // shrink the grave: can't attack again
     const back = g2.players[0].grave.splice(0, 5); back.forEach(function (c) { c.zone = 'void'; });
-    ok(g2.canAttackWith(0, o2), 'once unsealed, stays unsealed');
+    ok(!g2.canAttackWith(0, o2), 'below 10 again → cannot attack');
   });
 
   test('汎用: 竜狩りの大弩 (2026-12: any enemy monster, then 3 / 8 if it was a dragon) / 竜の盟約 (my dragons have 加護)', async function () {

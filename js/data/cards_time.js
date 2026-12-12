@@ -4,8 +4,8 @@
   // ---------------------------------------------------------------
   // cards_time.js — 時間系統（時の魔術）25枚  time_01..time_25
   // 時限N: timed zone / ctx.adjustTimed(cards, -1) で早める。
-  // 巻き戻し: game.turnSnapshotOf(pIdx, k).state + game.restore(state, {keepHandOf, keepGraveOf})
-  //   ※ restore 後は game.players が別オブジェクトになるので ctx.me は使わず game.players[idx] を引き直す。
+  // 2026-12 工房の調整b: 巻き戻しの鐘・時間逆行・歴史改変は戦闘を巻き戻さない効果に作り直した
+  //   （時間逆行は game.turnSnapshotOf(pIdx, 0).state のライフだけを読む）
   // ---------------------------------------------------------------
   const Fx = G.Fx;
   const DB = G.CardDB;
@@ -32,81 +32,29 @@
     ctx.log('時渡りの剣士は追加ターンの力で攻撃力+3');
   }
 
-  // 歴史改変: undo one of the opponent's plays from the previous turn (approximation, see DEVIATIONS "Cards B").
-  function playerIn(state, idx) { return state && state.players ? state.players[idx] : null; }
-  function uidsOf(arr) { return (arr || []).map(function (c) { return c.uid; }); }
-  async function rewriteHistory(ctx) {
-    const g = ctx.game;
-    const me = ctx.me, opp = ctx.opp;
-    const actions = g.prevTurnActions || [];
-    const snaps = g.prevTurnActionSnapshots || [];
-    const plays = [];
-    for (let i = 0; i < actions.length; i++) {
-      const a = actions[i];
-      if (a.type === 'play' && a.who === opp.idx) plays.push({ idx: i, action: a });
-    }
-    if (!plays.length) { ctx.log('相手が前のターンに使ったカードはない'); return false; }
-    const options = plays.map(function (p) { return { id: String(p.idx), label: DB.get(p.action.defId).name }; });
-    const chosenId = await ctx.choose(options, { prompt: 'なかったことにするカードを選ぶ' });
-    const chosen = plays.find(function (p) { return String(p.idx) === chosenId; }) || plays[0];
-    const idx = chosen.idx;
-    function snapAt(i) {
-      if (i >= actions.length) return null;
-      const byRef = snaps.find(function (s) { return s.action === actions[i]; });
-      return byRef ? byRef.state : (snaps[i] ? snaps[i].state : null);
-    }
-    const pre = snapAt(idx);
-    let post = snapAt(idx + 1);
-    if (!post) { const ts = g.turnSnapshotOf(me.idx, 0); post = ts ? ts.state : null; }
-    if (!pre || !post) { ctx.log('歴史の記録が足りず、巻き戻せなかった'); return false; }
-    const preMe = playerIn(pre, me.idx), postMe = playerIn(post, me.idx);
-    const preOpp = playerIn(pre, opp.idx), postOpp = playerIn(post, opp.idx);
-    const name = DB.get(chosen.action.defId).name;
-    ctx.log(name + 'の効果はなかったことになった');
-    // 1) damage / life loss I took from that action
-    const lifeBack = preMe.life - postMe.life;
-    if (lifeBack > 0) ctx.heal(me, lifeBack);
-    // 2) curse put on me
-    const curseBack = postMe.curse - preMe.curse;
-    if (curseBack > 0) ctx.removeCurse(me, curseBack);
-    // 3) monsters that appeared on the opponent's side and are still there → vanish
-    const before = uidsOf(preOpp.board).concat(uidsOf(preOpp.phantoms));
-    const after = uidsOf(postOpp.board).concat(uidsOf(postOpp.phantoms));
-    for (let i = 0; i < after.length; i++) {
-      if (before.indexOf(after[i]) >= 0) continue;
-      const inst = g.findCard(after[i]);
-      if (inst && g.isInPlay(inst) && inst.owner === opp.idx) {
-        if (inst.isPhantom) ctx.vanishPhantom(inst); else await ctx.exile(inst);
-      }
-    }
-    // 4) damage my monsters took from that action
-    for (let i = 0; i < postMe.board.length; i++) {
-      const pc = postMe.board[i];
-      const pb = preMe.board.find(function (c) { return c.uid === pc.uid; });
-      const now = g.findCard(pc.uid);
-      if (!pb || !now || !g.isInPlay(now)) continue;
-      const d = pc.damage - pb.damage;
-      if (d > 0) now.damage = Math.max(0, now.damage - d);
-    }
-    return true;
-  }
 
-  // 時間逆行 / 巻き戻しの鐘 share this: restore `state`, players `keep` keep their hand (and grave).
-  function restoreKeeping(game, state, pIdx, keepGrave) {
-    const opts = { keepHandOf: pIdx };
-    if (keepGrave) opts.keepGraveOf = pIdx;
-    game.restore(state, opts);
+  // 巻き戻しの鐘: このターン自分が使って、いま墓地にあるカード（inst.flags.playedTurn は play.js が付ける）
+  function usedThisTurnInGrave(ctx) {
+    const t = ctx.game.turn;
+    return ctx.me.grave.filter(function (c) { return c.flags && c.flags.playedTurn === t; });
   }
+  // 砂時計の番人の時限（隠しカード。パック等には出ない）
+  const HOURGLASS_TIMED = 'time_tok02';
 
   DB.registerAll([
     // 1
-    { id: 'time_01', name: '時計仕掛けの小鳥', type: 'monster', lineage: 'time', role: 'fuel', rarity: 'common', cost: 1, atk: 1, hp: 1,
+    { id: 'time_01', name: '時計仕掛けの小鳥', type: 'monster', lineage: 'time', role: 'fuel', rarity: 'common', cost: 0, atk: 1, hp: 1, // 2026-12 工房の調整b: コスト1→0
       text: '1/1。召喚時、自分の時限カード1枚のカウント-1',
       effects: { onSummon: async function (ctx) { await hastenOne(ctx); } } },
     // 2
     { id: 'time_02', name: '砂時計の番人', type: 'monster', lineage: 'time', role: 'fuel', rarity: 'common', cost: 3, atk: 2, hp: 4, keywords: ['guard'],
-      text: '2/4。守護。破壊時、自分の時限カードすべてのカウント-1',
-      effects: { onDeath: async function (ctx) { await hastenAll(ctx); } } },
+      // 2026-12 工房の調整b: 破壊時、「時限2：手札の時限カード（コスト5以下）を1枚、コストを払わずに使う」を時限ゾーンに置く
+      text: '2/4。守護。破壊時、「時限2：手札から時限を持つコスト5以下のカードを1枚、コストを払わずに使う」を自分の時限ゾーンに置く',
+      effects: { onDeath: async function (ctx) {
+        const inst = ctx.game.createCardInst(HOURGLASS_TIMED, ctx.owner.idx, { isCopy: true });
+        inst.oboro = true;
+        await ctx.addTimed(inst, ctx.owner, 2);
+      } } },
     // 3
     { id: 'time_03', name: '未来視の梟', type: 'monster', lineage: 'time', role: 'fuel', rarity: 'common', cost: 2, atk: 1, hp: 2,
       text: '1/2。召喚時、時限1：カードを2枚引く',
@@ -150,13 +98,14 @@
       text: '時限2：相手に10ダメージを与える', tags: ['finisher'],
       effects: { onTimed: Fx.dmgOpp(10) } },
     // 8
-    { id: 'time_08', name: '未来の手紙', type: 'spell', lineage: 'time', role: 'fuel', rarity: 'common', cost: 0, timed: 1,
-      text: '時限1：カードを3枚引く',
+    { id: 'time_08', name: '未来の手紙', type: 'spell', lineage: 'time', role: 'fuel', rarity: 'common', cost: 0, timed: 2, // 2026-12 工房の調整b: 時限1→2
+      text: '時限2：カードを3枚引く',
       effects: { onTimed: Fx.draw(3) } },
     // 9
-    { id: 'time_09', name: '一瞬の永遠', type: 'spell', lineage: 'time', role: 'finisher', rarity: 'common', cost: 2,
-      text: 'このターン、自分のモンスターは攻撃したあと、もう一度攻撃できる',
-      effects: { onPlay: Fx.statusThisTurn('attackTwice', true) } },
+    { id: 'time_09', name: '一瞬の永遠', type: 'spell', lineage: 'time', role: 'finisher', rarity: 'common', cost: 3, timed: 3, tags: ['extraTurn'],
+      // 2026-12 工房の調整b: 「このターン、もう一度攻撃できる」→「時限3：追加ターンを得る」
+      text: '時限3：自分は追加ターンを得る',
+      effects: { onTimed: async function (ctx) { await ctx.extraTurn(ctx.me); } } },
     // 10
     { id: 'time_10', name: '時間停止', type: 'spell', lineage: 'time', role: 'disrupt', rarity: 'common', cost: 3, reserve: true,
       text: '相手の次のターン、相手のモンスターは攻撃できない', tags: ['disrupt'],
@@ -219,21 +168,18 @@
       effects: {} },
     // 17
     { id: 'time_17', name: '巻き戻しの鐘', type: 'crest', lineage: 'time', role: 'engine', rarity: 'rare', cost: 3,
-      text: '1ターンに1回、自分のターン中に、戦闘をこのターン開始時の状態に戻してよい。ただし自分の手札は今のまま残る',
+      // 2026-12 工房の調整b: 「戦闘をターン開始時に戻す」→「このターン使って墓地に行ったカード1枚を手札に戻す」
+      text: '1ターンに1回、このターン使ったカード1枚を手札に戻す（墓地にあるものだけ）',
       flavor: '鳴らした者だけが、二度目を覚えている。',
       effects: {
         ability: {
-          label: 'ターン開始時に戻す', oncePerTurn: true,
-          canUse: function (ctx) { const s = ctx.game.turnSnapshotOf(ctx.me.idx, 0); return !!(s && s.turn === ctx.game.turn); },
+          label: '使ったカードを手札に戻す', oncePerTurn: true,
+          canUse: function (ctx) { return ctx.game.active === ctx.me.idx && usedThisTurnInGrave(ctx).length > 0; },
           use: async function (ctx) {
-            const g = ctx.game;
-            const idx = ctx.me.idx;
-            const snap = g.turnSnapshotOf(idx, 0);
-            if (!snap) return;
-            restoreKeeping(g, snap.state, idx, false);
-            g.addLog('巻き戻しの鐘：ターン開始時に戻った（手札はそのまま）');
-            const bell = g.players[idx].crests.find(function (c) { return c.defId === 'time_17'; });
-            if (bell) bell.flags.abilityUsedTurn = g.turn;
+            const list = usedThisTurnInGrave(ctx);
+            if (!list.length) { ctx.log('このターン使って墓地に行ったカードがない'); return; }
+            const picked = await ctx.pick({ kind: 'graveCard', side: 'ally', count: 1, filter: function (c2, c) { return list.indexOf(c) >= 0; }, prompt: '手札に戻すカードを選ぶ' });
+            await ctx.returnToHand(picked[0] || list[0]);
           }
         }
       } },
@@ -249,70 +195,107 @@
         onTurnStart: async function (ctx, ev) { if (ev.extra || inExtraTurn(ctx.game)) await swordsmanBuff(ctx, ctx.card); }
       } },
     // 20
-    { id: 'time_20', name: '歴史改変', type: 'spell', lineage: 'time', role: 'disrupt', rarity: 'rare', cost: 3,
-      text: '相手が前のターンに使ったカード1枚を選び、その効果をなかったことにする（受けたダメージは戻り、出たモンスターは消える）', tags: ['disrupt'],
-      effects: { onPlay: async function (ctx) { await rewriteHistory(ctx); } } },
+    { id: 'time_20', name: '歴史改変', type: 'spell', lineage: 'time', role: 'disrupt', rarity: 'rare', cost: 5,
+      // 2026-12 工房の調整b: 作り直し。お互いの墓地・除外をすべて山札に戻し、戻した枚数の合計だけ回復
+      text: 'お互いの墓地・除外されているカードをすべてそれぞれのデッキに戻す。その後戻したカードの枚数の合計分自分の体力を回復する',
+      effects: { onPlay: async function (ctx) {
+        const g = ctx.game;
+        let total = 0;
+        for (let i = 0; i < 2; i++) {
+          const p = g.players[i];
+          total += ctx.exileIntoDeck(p);
+          total += ctx.shuffleGraveIntoDeck(p);
+        }
+        if (total > 0) await ctx.heal(ctx.me, total); else ctx.log('戻すカードがなかった');
+      } } },
     // 21
     { id: 'time_21', name: '時の王冠', type: 'crest', lineage: 'time', role: 'engine', rarity: 'legend', cost: 5,
-      text: '自分のターン終了時、このターンに使ったカードが5枚以上なら、追加ターンを得る（1ターンに1回）', tags: ['extraTurn'],
+      // 2026-12 工房の調整b: 「1ターンに1回」をなくした（追加ターンでも5枚使えばまた得る）
+      text: '自分のターン終了時、このターンに使ったカードが5枚以上なら、追加ターンを得る', tags: ['extraTurn'],
       effects: {
-        onTurnEnd: async function (ctx) {
-          if (ctx.card.flags.crownTurn === ctx.game.turn) return;
+        onTurnEnd: async function (ctx, ev) {
+          if (ev && ev.who !== undefined && ev.who !== ctx.card.owner) return;
           if (ctx.me.playedThisTurn.length < 5) return;
-          ctx.card.flags.crownTurn = ctx.game.turn;
           ctx.log('時の王冠が輝く');
           await ctx.extraTurn(ctx.me);
         }
       } },
     // 22
-    { id: 'time_22', name: '時を巡る魔女', type: 'monster', lineage: 'time', role: 'engine', rarity: 'legend', cost: 4, atk: 2, hp: 3,
-      text: '2/3。常在：自分の追加ターン開始時、墓地の魔法1枚を手札に戻す',
+    { id: 'time_22', name: '時を巡る魔女', type: 'monster', lineage: 'time', role: 'engine', rarity: 'legend', cost: 4, atk: 3, hp: 3,
+      // 2026-12 工房の調整b: 攻撃2→3。召喚時、山札の上3枚から魔法1枚を手札に、残りは山札の一番下へ
+      text: '3/3。召喚時、デッキの上から3枚を確認してその中から魔法を1枚手札に加える。それ以外のカードはデッキの1番下に戻す。常在：自分の追加ターン開始時、墓地の魔法1枚を手札に戻す',
       flavor: '「また会ったわね」と言われた。初対面のはずだ。', tags: ['loopPart'],
-      effects: { onExtraTurnStart: Fx.recoverFromGrave(Fx.isSpell, '手札に戻す魔法を選ぶ') } },
+      effects: {
+        onSummon: async function (ctx) {
+          const top = ctx.lookTop(3, ctx.me).slice();
+          if (!top.length) { ctx.log('山札がない'); return; }
+          const spells = top.filter(function (c) { return DB.get(c.defId).type === 'spell'; });
+          let take = null;
+          if (spells.length) {
+            const opts = spells.map(function (c) { return { id: String(c.uid), label: DB.get(c.defId).name, card: c }; });
+            const id = spells.length > 1 ? await ctx.choose(opts, { prompt: '手札に加える魔法を選ぶ' }) : opts[0].id;
+            take = (opts.find(function (o) { return o.id === id; }) || opts[0]).card;
+            await ctx.addToHand(take, ctx.me);
+          } else ctx.log('上3枚に魔法がなかった');
+          const rest = top.filter(function (c) { return c !== take && c.zone === 'deck'; });
+          for (let i = 0; i < rest.length; i++) { ctx.game.removeFromZone(rest[i]); ctx.putOnBottom(rest[i], ctx.me); }
+          if (rest.length) ctx.log('残り' + rest.length + '枚を山札の一番下に戻した');
+        },
+        onExtraTurnStart: Fx.recoverFromGrave(Fx.isSpell, '手札に戻す魔法を選ぶ')
+      } },
     // 23
     { id: 'time_23', name: '時の果て', type: 'spell', lineage: 'time', role: 'finisher', rarity: 'legend', cost: 5, timed: 3,
-      text: '時限3：相手のライフを1にする', tags: ['finisher'],
+      // 2026-12 工房の調整b: 「ライフを1にする」→「現在の半分にする」（端数は切り上げ。ボスも同じ）
+      text: '時限3：相手のライフを現在の半分にする（端数は切り上げ）', tags: ['finisher'],
       effects: {
         onTimed: async function (ctx) {
           const opp = ctx.opp;
-          const edef = opp.enemyDefId ? G.EnemyDB.tryGet(opp.enemyDefId) : null;
-          const isBoss = !!(edef && (edef.isBoss || edef.kind === 'boss'));
-          if (isBoss) {
-            const half = Math.max(1, Math.ceil(opp.life / 2));
-            ctx.log(opp.name + 'は時の果てに抗った：ライフは半分になる');
-            ctx.setLife(opp, half);
-          } else {
-            ctx.setLife(opp, Math.min(opp.life, 1));
-          }
+          const half = Math.ceil(opp.life / 2);
+          ctx.log(opp.name + 'のライフは半分になる');
+          ctx.setLife(opp, Math.min(opp.life, half));
         }
       } },
     // 24
     { id: 'time_24', name: '時間逆行', type: 'spell', lineage: 'time', role: 'disrupt', rarity: 'legend', cost: 3,
-      text: '戦闘を、2ターン前の自分のターン開始時の状態に戻す。ただし自分の手札と墓地は今のまま残る。使ったあと除外される', tags: ['disrupt'],
+      // 2026-12 工房の調整b: 「戦闘を2ターン前に戻す」→「お互いのライフを、直前の相手のターン開始時の値に戻す」（除外されない）
+      text: 'お互いのライフを、直前の相手のターン開始時の値に戻す', tags: ['disrupt'],
       effects: {
         onPlay: async function (ctx) {
           const g = ctx.game;
-          const idx = ctx.me.idx;
-          const inst = ctx.card;
-          const snap = g.turnSnapshotOf(idx, 1) || g.turnSnapshotOf(idx, 0);
-          if (!snap) { ctx.log('戻れる過去がない'); return; }
-          restoreKeeping(g, snap.state, idx, true);
-          // the card itself may exist in the restored past (deck/hand): remove that echo, then exile the real one
-          const echo = g.findCard(inst.uid);
-          if (echo && echo !== inst) { g.removeFromZone(echo); echo.zone = 'void'; }
-          inst.zone = 'limbo';
-          await g.makeCtx(idx, inst).exile(inst);
-          g.addLog('時間逆行：' + g.players[idx].name + 'のターン' + snap.turn + 'の開始時に戻った（手札と墓地はそのまま）');
+          const snap = g.turnSnapshotOf(ctx.opp.idx, 0);
+          if (!snap || !snap.state || !snap.state.players) { ctx.log('戻れる過去がない'); return; }
+          for (let i = 0; i < 2 && g.winner === null; i++) {
+            const was = snap.state.players[i].life;
+            if (typeof was === 'number' && was !== g.players[i].life) {
+              ctx.log(g.players[i].name + 'のライフは' + was + 'に戻った');
+              ctx.setLife(g.players[i], was);
+            }
+          }
         }
       } },
     // 25
     // 2026-12 除去の調整（工房）: 名前を「止まった世界」→「閉ざされた未来」に
     { id: 'time_25', name: '閉ざされた未来', type: 'crest', lineage: 'time', role: 'engine', rarity: 'taboo', cost: 8,
-      text: '相手のターンが来なくなる。自分のターン開始時、自分のライフを5失う',
+      // 2026-12 工房の調整b: 「ライフを5失う」→「ターン開始時のドローがなくなる」
+      text: '相手のターンが来なくなる。自分のターン開始時のドローがなくなる',
       flavor: '時計の針は止まった。心臓はまだ動いている。それが問題だ。',
       effects: {
-        grants: [{ key: 'turnsSkipped', value: true, side: 'enemy' }],
-        onTurnStart: Fx.loseLife(5)
-      } }
+        grants: [{ key: 'turnsSkipped', value: true, side: 'enemy' }, { key: 'drawPerTurn', value: 0 }]
+      } },
+
+    // ================================================================ hidden helper
+    // 砂時計の番人が破壊時に置く時限（2026-12 工房の調整b）。コピー扱いなので、発動したあとは消える
+    { id: HOURGLASS_TIMED, name: '砂時計の番人の時限', type: 'spell', lineage: 'time', role: 'engine', rarity: 'common',
+      cost: 0, timed: 2, oboroOnly: true,
+      text: '時限2：手札から時限を持つコスト5以下のカードを1枚、コストを払わずに使う',
+      effects: { onTimed: async function (ctx) {
+        const ok = function (c) { const d = DB.get(c.defId); return d.timed !== null && d.timed !== undefined && typeof d.cost === 'number' && d.cost <= 5; };
+        const cands = ctx.me.hand.filter(ok);
+        if (!cands.length) { ctx.log('手札に時限を持つコスト5以下のカードがない'); return; }
+        const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: 1, filter: function (c2, c) { return ok(c); }, prompt: 'コストを払わずに使う時限カードを選ぶ' });
+        const c = picked[0] || cands[0];
+        ctx.log('砂時計の番人の時限：' + ctx.nameOf(c) + 'をコストを払わずに使う');
+        await ctx.cast(c, ctx.me);
+      } } }
   ]);
 })(globalThis.G = globalThis.G || {});

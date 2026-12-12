@@ -25,14 +25,16 @@
     // 2026-12 工房の調整: 写本の巨像 (draw +1 at turn start)
     drawPerTurnDelta: 'sum',
     // 2026-12 除去の調整: 重力の谷（攻撃するときの攻撃力-N）
-    attackAtkPenalty: 'sum'
+    attackAtkPenalty: 'sum',
+    // 2026-12 工房の調整b: 呪いの刻印（相手に呪詛を付与するとき+N）
+    curseGiveBonus: 'sum'
   };
   const STATUS_DEFAULT = {
     spellMultiplier: 1, summonMultiplier: 1, allEffectsMultiplier: 1, chainMultiplier: 1, timedTickRate: 1, timedMultiplier: 1,
     cardsPerTurnLimit: Infinity, sameNamePerTurnLimit: Infinity, maxBoard: Game.BOARD_CAP, drawPerTurn: 1,
     phantomAtkBonus: 0, phantomHpBonus: 0, sealWildBonus: 0, damageTakenDelta: 0, maxManaGainDelta: 0, costDelta: 0,
     spellCostDelta: 0, chainAtTurnStart: 0, initialHandDelta: 0,
-    handLimitDelta: 0, monsterAtkDelta: 0, atkPerHandCard: 0, curseShrink: 0, drawPerTurnDelta: 0
+    handLimitDelta: 0, monsterAtkDelta: 0, atkPerHandCard: 0, curseShrink: 0, drawPerTurnDelta: 0, curseGiveBonus: 0
   };
 
   function combine(mode, a, b) {
@@ -261,6 +263,8 @@
       cost += def.effects.costMod(this.makeCtx(p.idx, inst)) || 0;
     }
     cost += inst.costMod || 0;
+    // 影の掏摸（2026-12 工房の調整b）: 手札にある間だけ、期限つきでコスト+N（turn.js endTurn で消える）
+    if (inst.zone === 'hand' && inst.flags && inst.flags.tempCostUp) cost += inst.flags.tempCostUp.amount || 0;
     // 蓄積 (accumulate, 2026-12-10): 手札にある間に自分が使ったカード1枚につきコスト-1
     if (inst.zone === 'hand' && inst.accum && (inst.keywords || def.keywords || []).indexOf('accumulate') >= 0) cost -= inst.accum;
     cost += this.status(p.idx, 'costDelta') || 0;
@@ -338,8 +342,32 @@
   // Stat changes that aren't buffs on the card itself (2026-11 additions):
   //   def.effects.dynamicStats(game, inst) → {atk, hp}   (マナの巨人: X = max mana)
   //   statuses monsterAtkDelta (重力の谷), atkPerHandCard (知識は力), curseShrink (呪詛の重み: -1/-1 per 3 curse)
+  // 2026-12 工房の調整b: 常在オーラ。場・紋章・フィールドにあるカードの def.effects.auraFor(game, src, inst) が
+  // 場のモンスター inst に {atk, hp, keywords} を与える（原初の焔竜・草原・閃光の双刃）。auraFor の中で hasKeyword は呼ばないこと。
+  Game.prototype.auraOf = function (inst) {
+    const out = { atk: 0, hp: 0, keywords: null };
+    if (!(inst.zone === 'board' || inst.zone === 'phantoms') || inst.owner === undefined || !this.players[inst.owner]) return out;
+    const self = this;
+    function visit(src) {
+      const d = G.CardDB.tryGet(src.defId);
+      const f = d && d.effects && d.effects.auraFor;
+      if (typeof f !== 'function') return;
+      const r = f(self, src, inst);
+      if (!r) return;
+      out.atk += r.atk || 0; out.hp += r.hp || 0;
+      if (r.keywords && r.keywords.length) out.keywords = (out.keywords || []).concat(r.keywords);
+    }
+    if (this.field) visit(this.field);
+    for (let i = 0; i < 2; i++) {
+      const p = this.players[i];
+      p.crests.forEach(visit); p.board.forEach(visit); p.phantoms.forEach(visit);
+    }
+    return out;
+  };
   Game.prototype.statAura = function (inst) {
     let a = 0, h = 0;
+    const au = this.auraOf(inst);
+    a += au.atk; h += au.hp;
     const def = G.CardDB.tryGet(inst.defId);
     if (def && def.effects && typeof def.effects.dynamicStats === 'function') {
       const s = def.effects.dynamicStats(this, inst) || {};
@@ -382,6 +410,8 @@
       if (inst.isPhantom && this.status(inst.owner, 'phantomRush')) add('rush');
       if (this.isDragon(inst) && this.status(inst.owner, 'dragonGuard')) add('guard');
       if (this.status(inst.owner, 'allCharge')) add('charge');
+      const au = this.auraOf(inst);
+      if (au.keywords) au.keywords.forEach(add);
     }
     return out;
   };

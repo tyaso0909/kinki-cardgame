@@ -48,12 +48,12 @@
 
   DB.registerAll([
     // 1
-    { id: 'doom_01', name: '墓場の骸骨兵', type: 'monster', lineage: 'doom', role: 'fuel', rarity: 'common', cost: 1, atk: 1, hp: 1,
+    { id: 'doom_01', name: '墓場の骸骨兵', type: 'monster', lineage: 'doom', role: 'fuel', rarity: 'common', cost: 0, atk: 1, hp: 1, // 2026-12 工房の調整b: コスト1→0
       text: '1/1。破壊時、相手に呪詛1',
       effects: { onDeath: Fx.curse(1) } },
     // 2
-    { id: 'doom_02', name: '呪いを運ぶ鴉', type: 'monster', lineage: 'doom', role: 'disrupt', rarity: 'common', cost: 2, atk: 1, hp: 2,
-      text: '1/2。常在：相手が魔法を使うたび、相手に呪詛1', tags: ['disrupt'],
+    { id: 'doom_02', name: '呪いを運ぶ鴉', type: 'monster', lineage: 'doom', role: 'disrupt', rarity: 'common', cost: 2, atk: 2, hp: 2, // 2026-12 工房の調整b: 攻撃1→2
+      text: '2/2。常在：相手が魔法を使うたび、相手に呪詛1', tags: ['disrupt'],
       effects: {
         scope: 'any',
         onSpellPlayed: async function (ctx, ev) {
@@ -98,8 +98,8 @@
       effects: { onPlay: Fx.seq(Fx.destroyTarget(), Fx.gainMana(2), Fx.draw(1)) } },
     // 10
     { id: 'doom_10', name: '血の契約', type: 'spell', lineage: 'doom', role: 'fuel', rarity: 'common', cost: 0,
-      text: 'ライフを4失い、カードを2枚引く',
-      effects: { onPlay: Fx.seq(Fx.loseLife(4), async function (ctx) { if (ctx.game.winner === null) await ctx.draw(2); }) } },
+      text: 'ライフを2失い、カードを2枚引く', // 2026-12 工房の調整b: 4→2
+      effects: { onPlay: Fx.seq(Fx.loseLife(2), async function (ctx) { if (ctx.game.winner === null) await ctx.draw(2); }) } },
     // 11
     { id: 'doom_11', name: '封印破り', type: 'spell', lineage: 'doom', role: 'disrupt', rarity: 'common', cost: 2, tags: ['disrupt'],
       text: '相手の封印ゾーンのカード1枚を墓地に送る',
@@ -107,8 +107,9 @@
       effects: { onPlay: async function (ctx) { const t = ctx.targets[0]; if (t && t.uid !== undefined) await ctx.removeSeal(t); else ctx.log('相手の封印ゾーンは空だ'); } } },
     // 12
     { id: 'doom_12', name: '呪いの刻印', type: 'crest', lineage: 'doom', role: 'engine', rarity: 'common', cost: 2,
-      text: '自分のターン開始時、相手に呪詛1',
-      effects: { onTurnStart: Fx.curse(1) } },
+      // 2026-12 工房の調整b: 「ターン開始時に呪詛1」→「相手に呪詛を付与するたび、その値+1」（エンジン: curseGiveBonus）
+      text: '常在：自分が相手に呪詛を付与するとき、その値を+1する',
+      effects: { grants: [{ key: 'curseGiveBonus', value: 1 }] } },
     // 13
     { id: 'doom_13', name: '死者の行進', type: 'crest', lineage: 'doom', role: 'engine', rarity: 'common', cost: 1,
       text: '自分のモンスターが破壊されるたび、マナ+1', tags: ['loopPart'],
@@ -123,23 +124,24 @@
         if (picked[0]) await ctx.addToHand(picked[0], ctx.me);
       }) } },
     // 15
-    { id: 'doom_15', name: '蘇りし不死の王', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'rare', cost: 5, atk: 4, hp: 4,
-      text: '4/4。破壊時、ライフを5失えば場に戻る',
+    { id: 'doom_15', name: '蘇りし不死の王', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'rare', cost: 4, atk: 5, hp: 5, keywords: ['lifesteal'],
+      // 2026-12 工房の調整b: コスト5→4、5/5・吸命。破壊時、ライフを3払えば同名カードの朧を場に出す
+      text: '5/5。吸命。破壊時、ライフを3払えば同名カードの朧を出す',
       flavor: '玉座は空かない。座る者が死なないからだ。',
       effects: {
         onDeath: async function (ctx) {
-          if (ctx.me.life <= 5) { ctx.log('ライフが足りず、王は戻れない'); return; }
-          const id = await ctx.choose([{ id: 'yes', label: 'ライフを5失って場に戻す' }, { id: 'no', label: '戻さない' }], { prompt: '蘇りし不死の王を戻す？' });
+          if (ctx.me.life <= 3) { ctx.log('ライフが足りず、王は戻れない'); return; }
+          const id = await ctx.choose([{ id: 'yes', label: 'ライフを3払って朧を出す' }, { id: 'no', label: '出さない' }], { prompt: '蘇りし不死の王の朧を出す？' });
           if (id !== 'yes') return;
-          await ctx.loseLife(ctx.me, 5);
+          await ctx.loseLife(ctx.me, 3);
           if (ctx.game.winner !== null) return;
-          await ctx.summon(ctx.card, ctx.me, { triggerSummon: false });
+          await ctx.summonOboro('doom_15', ctx.me);
         }
       } },
     // 16
     { id: 'doom_16', name: '呪詛の爆発', type: 'spell', lineage: 'doom', role: 'finisher', rarity: 'rare', cost: 3, tags: ['finisher'],
-      text: '相手の呪詛の数×2ダメージを与える',
-      effects: { onPlay: Fx.dmgOpp(Fx.oppCurse(2)) } },
+      text: '相手の呪詛の数×3ダメージを与える', // 2026-12 工房の調整b: ×2→×3
+      effects: { onPlay: Fx.dmgOpp(Fx.oppCurse(3)) } },
     // 17
     { id: 'doom_17', name: '屍山の巨人', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'rare', cost: 6, atk: 0, hp: 0, keywords: ['rush'], tags: ['finisher'],
       // 2026-12 工房の調整: Xは自分の墓地のカードの数×3。召喚時、相手のモンスターすべてと相手にXダメージ
@@ -157,11 +159,13 @@
       } },
     // 19
     { id: 'doom_19', name: '死者の国', type: 'field', lineage: 'doom', role: 'engine', rarity: 'rare', cost: 3,
-      text: 'お互い、破壊されたモンスターは、次のそのプレイヤーのターン開始時に場に戻る。展開時：墓地のモンスター1体を場に出す',
+      // 2026-12 工房の調整b: 戻るのは「1つ前の自分のターン」に破壊された自分のモンスターだけ（相手のターン中に破壊されたものは戻らない）
+      text: 'お互い、自分のターン開始時、1つ前の自分のターンに破壊された自分のモンスターを墓地から出す。展開時：墓地のモンスター1体を場に出す',
       effects: {
         scope: 'any',
         onMonsterDestroyed: async function (ctx, ev) {
           if (ev.isPhantom || ev.card.isCopy) return;
+          if (ctx.game.active !== ev.who) return;
           const p = ctx.game.players[ev.who];
           p.flags.deadLandQueue = (p.flags.deadLandQueue || []).concat([ev.card.uid]);
         },

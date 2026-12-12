@@ -63,12 +63,13 @@
 
   // ---- ボス2 ----
   test('嵐の指揮者 doubles chain and resets chain on death; 終曲・万雷 deals chain×3 and wipes at 20+', async function () {
-    const g = await T.sandbox({ p0: { board: ['boss2_01'], hand: ['boss2_02'], mana: 5, chain: 7 }, p1: { board: ['tc_big', 'tc_vanilla'], life: 200 } });
+    const g = await T.sandbox({ p0: { board: ['boss2_01'], hand: ['boss2_02'], mana: 10, chain: 7 }, p1: { board: ['tc_big', 'tc_vanilla'], life: 200 } });
+    eq(DB.get('boss2_02').cost, 10); ok(DB.get('boss2_02').keywords.indexOf('accumulate') >= 0, '2026-12b: コスト10・蓄積');
     eq(g.chainOf(0), 14);
     await play(g, 0, 'boss2_02');
     eq(g.players[1].life, 200 - 16 * 3, 'chain became 8 (play) → 16 ×3');
     eq(g.players[1].board.length, 2, 'under 20: no wipe');
-    g.players[0].chain = 10; g.players[0].mana = 5; g.addCard(0, 'boss2_02', 'hand');
+    g.players[0].chain = 10; g.players[0].mana = 10; g.addCard(0, 'boss2_02', 'hand');
     await play(g, 0, 'boss2_02');
     eq(g.players[1].board.length, 0, 'wiped at 22');
     await g.makeCtx(1, null).destroy(g.players[0].board[0]);
@@ -88,7 +89,7 @@
   });
 
   // ---- ボス3 ----
-  test('時盗みの魔女 + 奪われた砂時計: extra turn, opponent draws 0, the hourglass is exiled (no recovery); witch death skips turn', async function () {
+  test('時盗みの魔女 + 奪われた砂時計: extra turn, the hourglass is exiled (no recovery); witch death skips turn', async function () {
     const g = await T.sandbox({ p0: { board: ['boss3_01'], hand: ['boss3_02'], mana: 10, deck: deck(10) }, p1: { deck: deck(5) } });
     await play(g, 0, 'boss3_02');
     eq(g.players[0].extraTurns, 1);
@@ -96,7 +97,7 @@
     eq(g.active, 0); eq(g.streak, 2);
     ok(!byDef(g.players[0].hand, 'boss3_02') && byDef(g.players[0].exile, 'boss3_02'), '2026-11-21: the hourglass is exiled after use, so the witch cannot bring it back');
     await g.endTurn(0);
-    eq(g.active, 1); eq(g.players[1].hand.length, 0, 'opponent drew 0');
+    eq(g.active, 1); eq(g.players[1].hand.length, 1, '2026-12b: the opponent draws normally'); 
     await g.endTurn(1);
     await g.makeCtx(1, null).destroy(g.players[0].board[0]);
     ok(g.players[0].skipNextTurn, 'skip flagged (the witch\'s owner)');
@@ -220,13 +221,20 @@
     await play(g2, 0, 'elite5_01');
     eq(g2.getPlayable(0).length, 0, 'once per battle');
     await g2.endTurn(0);
-    eq(g2.active, 0, 'opponent turn skipped'); eq(g2.streak, 2);
+    eq(g2.active, 1, '2026-12b: the opponent takes its turn'); eq(g2.players[1].mana, 0, 'but its mana did not refill');
+    ok(g2.players[1].maxMana > 0, 'max mana still grows');
+    await g2.endTurn(1); await g2.endTurn(0);
+    eq(g2.players[1].mana, g2.players[1].maxMana, 'only that one turn');
     const g3 = await T.sandbox({ p0: { hand: ['elite5_01'], mana: 10, deck: deck(5) }, p1: { crests: ['gen_14'], deck: deck(5) } });
-    await play(g3, 0, 'elite5_01'); await g3.endTurn(0); eq(g3.active, 1, '反魔の護符 blocks 緊急停止');
+    await play(g3, 0, 'elite5_01'); await g3.endTurn(0); eq(g3.players[1].mana, g3.players[1].maxMana, '反魔の護符 blocks 緊急停止');
 
     const g4 = await T.sandbox({ p0: { hand: ['elite6_01'], board: ['tc_sprite', 'tc_vanilla'], mana: 4, deck: ['basic_01', 'basic_01', 'basic_01'] }, p1: { deck: ['basic_01', 'basic_01', 'basic_01'] } });
     await play(g4, 0, 'elite6_01');
-    eq(g4.players[0].phantoms.length, 4); eq(g4.players[0].mana, 4, 'two sprite phantoms fired onSummon (+2 each)');
+    // 2026-12b: one chosen monster × (2 per monster on my board) = 4 phantoms of the same monster
+    eq(g4.players[0].phantoms.length, 4);
+    const ph0 = g4.players[0].phantoms[0].defId;
+    ok(g4.players[0].phantoms.every(function (p) { return p.defId === ph0; }), 'all phantoms of the chosen monster');
+    if (ph0 === 'tc_sprite') eq(g4.players[0].mana, 8, 'four sprite phantoms fired onSummon (+2 each)');
     await g4.endTurn(0); eq(g4.players[0].phantoms.length, 4, 'phantoms stand through the opponent turn');
     await g4.endTurn(1); eq(g4.players[0].phantoms.length, 0);
   });

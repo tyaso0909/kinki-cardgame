@@ -29,7 +29,7 @@
     // 1
     {
       id: 'cycle_01', name: '書庫の小人', type: 'monster', lineage: 'cycle', role: 'fuel', rarity: 'common',
-      cost: 1, atk: 1, hp: 1, text: '1/1。召喚時、カードを1枚引く',
+      cost: 1, atk: 1, hp: 2, text: '1/2。召喚時、カードを1枚引く', // 2026-12 工房の調整b: 体力1→2
       flavor: '読んではいない。運んでいるだけだ、と本人は言う。',
       effects: { onSummon: Fx.draw(1) }
     },
@@ -69,12 +69,12 @@
     // 6
     {
       id: 'cycle_06', name: '潮の満ち引き', type: 'spell', lineage: 'cycle', role: 'fuel', rarity: 'common',
-      cost: 0, text: '手札をすべて山札に戻してシャッフルし、戻した枚数と同じだけ引く',
+      cost: 0, text: '手札をすべて山札に戻してシャッフルし、戻した枚数+1枚引く', // 2026-12 工房の調整b: +1枚
       effects: {
         onPlay: async function (ctx) {
           const n = ctx.shuffleHandIntoDeck(ctx.me);
           ctx.log('手札' + n + '枚を山札に戻した');
-          if (n > 0) await ctx.draw(n);
+          await ctx.draw(n + 1);
         }
       }
     },
@@ -241,18 +241,20 @@
     {
       id: 'cycle_21', name: '永劫の書', type: 'crest', lineage: 'cycle', role: 'engine', rarity: 'legend',
       // 2026-12 工房の調整: コスト4→5
-      cost: 5, text: '自分が使った魔法は、墓地に送られる代わりに手札に戻る',
+      // 2026-12 工房の調整b: コスト5→3、手札ではなく山札の一番上に戻る
+      cost: 3, text: '自分が使った魔法は、墓地に送られる代わりに山札の一番上に戻る',
       flavor: '最後の頁をめくると、最初の頁だった。',
       tags: ['loopPart'],
-      effects: { grants: [{ key: 'spellsReturnToHand', value: true }] }
+      effects: { grants: [{ key: 'spellsReturnToDeckTop', value: true }] }
     },
     // 22
     {
       id: 'cycle_22', name: '時を綴る大賢者', type: 'monster', lineage: 'cycle', role: 'fuel', rarity: 'legend',
       // 2026-12 除去の調整（工房）: 5/7、カードを引くたびランダムな相手のモンスター1体に2
-      cost: 5, atk: 5, hp: 7, text: '5/7。召喚時、墓地のカードをすべて山札に戻してシャッフルし、5枚引く。常在：自分がカードを引くたび、相手のモンスター1体（ランダム）に2ダメージを与える',
+      // 2026-12 工房の調整b: 除外されているカードも山札に戻す
+      cost: 5, atk: 5, hp: 7, text: '5/7。召喚時、墓地と除外されているカードをすべて山札に戻してシャッフルし、5枚引く。常在：自分がカードを引くたび、ランダムな相手のモンスター1体に2ダメージを与える',
       effects: {
-        onSummon: Fx.seq(Fx.shuffleGraveIntoDeck(), Fx.draw(5)),
+        onSummon: async function (ctx) { ctx.exileIntoDeck(ctx.me); ctx.shuffleGraveIntoDeck(ctx.me); await ctx.draw(5); },
         onDraw: async function (ctx) {
           const g = ctx.game;
           const list = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
@@ -303,9 +305,10 @@
     // 25
     {
       id: 'cycle_25', name: '終わりなき頁', type: 'crest', lineage: 'cycle', role: 'engine', rarity: 'taboo',
-      cost: 6, text: '自分の墓地のカードを、手札と同じように使える',
+      // 2026-12 工房の調整b: 墓地から使った魔法は山札の一番下に戻る（コストは払う）
+      cost: 6, text: '自分の墓地からカードを使うことができる（コストは払う）。墓地から使った魔法は山札の一番下に戻る',
       flavor: '書き終えた者はいない。読み終えた者もいない。',
-      effects: { grants: [{ key: 'gravePlayable', value: true }] }
+      effects: { grants: [{ key: 'gravePlayable', value: true }, { key: 'gravePlayedToDeckBottom', value: true }] }
     }
   ]);
 })(globalThis.G = globalThis.G || {});

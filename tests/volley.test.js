@@ -3,8 +3,10 @@
 (function (G) {
   const T = G.Test, test = T.test, eq = T.eq;
   const F = function (n) { return new Array(n).fill('basic_01'); };
+  // 2026-12b: 一瞬の永遠は「時限3：追加ターン」になったので、「攻撃したあともう一度」はテスト用の魔法で見る
+  if (!G.CardDB.has('tv_twice')) G.CardDB.register({ id: 'tv_twice', name: 'テスト用・もう一度攻撃', type: 'spell', cost: 0, effects: { onPlay: G.Fx.statusThisTurn('attackTwice', true) } });
   test('attacksRemaining: 通常1・連撃2・一瞬の永遠で+1（1回殴った後も1回残る）', async function () {
-    const g = await T.sandbox({ p0: { board: ['doom_01', 'gen_31'], hand: ['time_09'], mana: 5, deck: F(5) }, p1: { life: 100, deck: F(5) } }); // 2026-12: 鏡像の騎士 lost 連撃 → 不可侵の巨神 (10/10 連撃)
+    const g = await T.sandbox({ p0: { board: ['doom_01', 'gen_31'], hand: ['tv_twice'], mana: 5, deck: F(5) }, p1: { life: 100, deck: F(5) } }); // 2026-12: 鏡像の騎士 lost 連撃 → 不可侵の巨神 (10/10 連撃)
     const [sk, kn] = g.players[0].board;
     [sk, kn].forEach(function (m) { m.summonedTurn = -5; m.attacksLeft = g.attacksPerTurn(m); });
     eq(g.attacksRemaining(sk), 1); eq(g.attacksRemaining(kn), 2);

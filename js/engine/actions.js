@@ -215,6 +215,29 @@
     this.log(p.name + 'の墓地' + n + '枚を山札に戻してシャッフルした');
     return n;
   };
+  // 2026-12 工房の調整b: 除外されているカードを山札に戻す（時を綴る大賢者・歴史改変）。シャッフルは呼び出し側で
+  P.exileIntoDeck = function (who) {
+    const p = this.who(who);
+    const n = p.exile.length;
+    while (p.exile.length) { const c = p.exile.pop(); c.zone = 'deck'; c.flags.reprised = false; p.deck.push(c); }
+    this.game._ver++;
+    if (n) this.log(p.name + 'の除外されているカード' + n + '枚を山札に戻した');
+    return n;
+  };
+  // 選んだ墓地のカードを山札に戻してシャッフル（循環する水流）
+  P.graveCardsIntoDeck = function (cards, who) {
+    const p = this.who(who);
+    let n = 0;
+    for (let i = 0; i < cards.length; i++) {
+      const c = cards[i];
+      if (c.zone !== 'grave' || c.owner !== p.idx) continue;
+      this.game.removeFromZone(c); c.zone = 'deck'; p.deck.push(c); n++;
+    }
+    this.game._ver++;
+    this.shuffleDeck(p);
+    this.log(p.name + 'は墓地の' + n + '枚を山札に戻してシャッフルした');
+    return n;
+  };
   P.shuffleHandIntoDeck = function (who) {
     const p = this.who(who);
     const n = p.hand.length;
@@ -389,6 +412,8 @@
     const wasZone = inst.zone;
     if (wasZone === 'field') return this.destroyField();
     if (wasZone === 'crests') return this.removeCrest(inst);
+    // もう一人の挑戦者（2026-12 工房の調整b）: 破壊されたら、その攻撃力の分だけ持ち主がダメージを受ける
+    const backlash = inst.flags && inst.flags.ownerDamageOnDeath ? g.atkOf(inst) : 0;
     g.removeFromZone(inst); g._ver++;
     inst.zone = 'limbo'; inst.prevZone = wasZone;
     owner.destroyedThisTurn.push({ uid: inst.uid, defId: inst.defId, isPhantom: inst.isPhantom, turn: g.turn });
@@ -400,13 +425,20 @@
     } else if (inst.isPhantom && typeof def.effects.onDeath === 'function' && (opts.phantomDeathEffects || def.effects.phantomDeathEffects) && !g.status(owner.idx, 'noMonsterTriggers')) {
       await def.effects.onDeath(g.makeCtx(owner.idx, inst, { invertible: true, source: opts.source }));
     }
+    if (backlash > 0 && g.winner === null) {
+      this.log(def.name + 'が砕け、' + owner.name + 'は' + backlash + 'ダメージを受けた');
+      await g.makeCtx(owner.idx, null).damage(owner, backlash, { source: null });
+    }
     if (typeof def.effects.onLeave === 'function') {
       const lctx = g.makeCtx(owner.idx, inst); lctx.leaveReason = 'destroy';
       await def.effects.onLeave(lctx, { reason: 'destroy' });
     }
     await g.trigger('onMonsterDestroyed', { card: inst, who: owner.idx, isPhantom: inst.isPhantom, source: opts.source });
     if (inst.zone === 'limbo') {
+      // 虚無の顎（2026-12 工房の調整b）: そのモンスターに破壊されたモンスターは墓地へ行かず除外される
+      const srcDef = opts.source && opts.source !== inst && opts.source.defId ? G.CardDB.tryGet(opts.source.defId) : null;
       if (inst.isPhantom || inst.isCopy) { inst.zone = 'void'; }
+      else if (srcDef && srcDef.effects && srcDef.effects.exileWhatItDestroys && srcDef.type === 'monster') await this.exile(inst);
       else await this.toGrave(inst, { reason: 'destroy', silent: true });
     }
     g.checkWin();
@@ -731,11 +763,21 @@
         return 0;
       }
     }
+    // 呪いの刻印（2026-12 工房の調整b）: 相手に呪詛を付与するとき、その値+N（curseGiveBonus は付与する側のステータス）
+    if (p.idx !== this.me.idx) n += g.status(this.me.idx, 'curseGiveBonus') || 0;
     p.curse += n;
     this.log(p.name + 'に呪詛' + n + '（' + p.curse + '/' + p.curseLimit + '）');
     g.emit('curse', { who: p.idx, amount: n, curse: p.curse });
     await g.trigger('onCurseAdded', { who: p.idx, amount: n, source: this.card });
     g.checkWin();
+    return n;
+  };
+  // 「次のターン、相手が使えるマナをN減らす」: その人の次のターン開始時、マナが回復した後にNを引く（0未満にはならない）
+  P.reduceNextTurnMana = function (who, n) {
+    const p = this.who(who);
+    if (!(n > 0)) return 0;
+    p.flags.nextTurnManaDown = (p.flags.nextTurnManaDown || 0) + n;
+    this.log(p.name + 'の次のターンに使えるマナ-' + n);
     return n;
   };
   P.removeCurse = function (who, n) {

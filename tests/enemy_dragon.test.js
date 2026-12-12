@@ -45,7 +45,7 @@
     const hand = g.players[0].hand;
     ok(byDef(hand, 'accel_38') && byDef(hand, 'cycle_31'), 'two dragons tutored');
     eq(g.costOf(0, byDef(hand, 'accel_38')), 8, '原初の焔竜 9 → 8');
-    eq(g.costOf(0, byDef(hand, 'accel_36')), 1, '炎竜の幼体 2 → 1');
+    eq(g.costOf(0, byDef(hand, 'accel_36')), 0, '炎竜の幼体 1 → 0 (2026-12b: コスト1)');
   });
 
   test('竜騎士の号令: 自分の竜すべて（幻影を含む）に+2/+2と速攻', async function () {

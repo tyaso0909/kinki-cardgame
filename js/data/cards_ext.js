@@ -44,15 +44,11 @@
       } } },
     { id: 'accel_27', name: '溶岩の巨竜', type: 'monster', lineage: 'accel', role: 'engine', rarity: 'rare',
       // 2026-12 工房の調整: 8/6・貫通、竜を1枚探す、効果でマナを得るたび4ダメージ（ターン開始時のマナは含まない）
-      cost: 6, atk: 8, hp: 6, keywords: ['rush', 'pierce'], tags: ['dragon'],
-      text: '8/6。速攻・貫通。召喚時、山札から竜1枚を手札に加え、手札の竜のコスト-2。常在：効果でマナを1得るたび、相手に4ダメージ',
+      // 2026-12 工房の調整b: 速攻→加護。召喚時の効果を「次のターン相手が使えるマナを3減らす」に
+      cost: 6, atk: 8, hp: 6, keywords: ['ward', 'pierce'], tags: ['dragon'],
+      text: '8/6。加護・貫通。召喚時、次のターン相手が使えるマナを3減らす。常在：効果でマナを1得るたび、相手に4ダメージ',
       effects: {
-        onSummon: async function (ctx) {
-          await ctx.tutor(function (c, d) { return d.tags.indexOf('dragon') >= 0; }, ctx.me, { prompt: '手札に加える竜を選ぶ' });
-          const list = ctx.me.hand.filter(isDragon);
-          list.forEach(function (c) { c.costMod = (c.costMod || 0) - 2; });
-          ctx.log(list.length ? '手札の竜' + list.length + '枚のコスト-2' : '手札に竜がいない');
-        },
+        onSummon: async function (ctx) { ctx.reduceNextTurnMana(ctx.opp, 3); },
         onManaGained: async function (ctx, ev) {
           if (ev.who !== ctx.card.owner || !(ev.amount > 0)) return;
           await ctx.damage(ctx.game.players[1 - ctx.card.owner], ev.amount * 4);
@@ -123,7 +119,7 @@
       } },
     { id: 'copy_27', name: '鏡像の騎士', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'rare',
       // 2026-12 工房の調整: 連撃→守護
-      cost: 5, atk: 4, hp: 4, keywords: ['guard'], tags: ['phantomMaker', 'finisher'],
+      cost: 4, atk: 4, hp: 4, keywords: ['guard'], tags: ['phantomMaker', 'finisher'], // 2026-12 工房の調整b: コスト5→4
       text: '4/4。守護。召喚時、このカードの幻影を1体出す',
       effects: { onSummon: Fx.phantomOfSelf(1) } },
     // ---- 連鎖
@@ -134,8 +130,8 @@
       flavor: '空に穴が開いた日は、雨が降らない。',
       effects: {} },
     { id: 'chain_27', name: '迅雷の獅子', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'rare',
-      cost: 4, atk: 4, hp: 2, keywords: ['rush'], tags: ['finisher'],
-      text: '4/2。速攻。常在：自分がカードを使うたび、ターン終了まで攻撃力+1',
+      cost: 4, atk: 4, hp: 2, keywords: ['double', 'accumulate'], tags: ['finisher'], // 2026-12 工房の調整b: 速攻→連撃・蓄積
+      text: '4/2。連撃・蓄積。常在：自分がカードを使うたび、ターン終了まで攻撃力+1',
       effects: { onCardPlayed: async function (ctx, ev) {
         if (ev.card === ctx.card || !ctx.game.isInPlay(ctx.card)) return;
         await ctx.buff(ctx.card, { atk: 1, until: 'endOfTurn' });
@@ -159,8 +155,9 @@
     // ---- 終焉
     { id: 'doom_26', name: '骸の黒竜', type: 'monster', lineage: 'doom', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: 9/7・速攻、手札を好きな枚数捨ててから、墓地のモンスター1体につき+2/+2と呪詛1（除外しない）
-      cost: 7, atk: 9, hp: 7, keywords: ['rush'], tags: ['dragon', 'finisher'],
-      text: '9/7。速攻。召喚時、手札を好きな枚数捨てる。その後、自分の墓地のモンスター1体につき+2/+2、相手に呪詛1',
+      // 2026-12 工房の調整b: 速攻→貫通・突進
+      cost: 7, atk: 9, hp: 7, keywords: ['pierce', 'charge'], tags: ['dragon', 'finisher'],
+      text: '9/7。貫通・突進。召喚時、手札を好きな枚数捨てる。その後、自分の墓地のモンスター1体につき+2/+2、相手に呪詛1',
       flavor: '骨は数えられるのを嫌う。だから全部まとめて来た。',
       effects: { onSummon: async function (ctx) {
         const hand = ctx.me.hand.slice();
@@ -190,8 +187,8 @@
       flavor: '誰も触れられない。誰も、触れようとしない。',
       effects: {} },
     { id: 'gen_32', name: '呪文喰らいの魔獣', type: 'monster', lineage: 'generic', role: 'disrupt', rarity: 'rare',
-      cost: 5, atk: 4, hp: 6, keywords: ['ward'], tags: ['disrupt'],
-      text: '4/6。加護。常在：相手が魔法を使うたび、攻撃力+2（ずっと残る）',
+      cost: 5, atk: 4, hp: 6, keywords: ['ward', 'lifesteal'], tags: ['disrupt'], // 2026-12 工房の調整b: 吸命
+      text: '4/6。加護・吸命。常在：相手が魔法を使うたび、攻撃力+2（ずっと残る）',
       effects: { scope: 'any', onSpellPlayed: async function (ctx, ev) {
         if (ev.who === ctx.card.owner || !ctx.game.isInPlay(ctx.card)) return;
         await ctx.game.makeCtx(ctx.card.owner, ctx.card).buff(ctx.card, { atk: 2 });
@@ -215,8 +212,8 @@
       cost: 1, text: '自分のモンスター1体に+3/+3', targets: ALLY,
       effects: { onPlay: async function (ctx) { const t = target(ctx); if (t) await ctx.buff(t, { atk: 3, hp: 3 }); } } },
     { id: 'gen_35', name: '鼓舞の角笛', type: 'spell', lineage: 'generic', role: 'finisher', rarity: 'common',
-      cost: 2, text: '自分のモンスターすべて（幻影を含む）に+1/+1',
-      effects: { onPlay: function (ctx) { return buffAll(ctx, ctx.monstersOf(ctx.me).slice(), { atk: 1, hp: 1 }); } } },
+      cost: 'X', text: '自分のモンスターすべて（幻影を含む）に+X/+X', // 2026-12 工房の調整b: コスト2・+1/+1 → コストX・+X/+X
+      effects: { onPlay: function (ctx) { const x = ctx.choices.x || 0; if (x <= 0) { ctx.log('X=0：何も起きない'); return; } return buffAll(ctx, ctx.monstersOf(ctx.me).slice(), { atk: x, hp: x }); } } },
     { id: 'accel_29', name: '竜血の儀', type: 'spell', lineage: 'accel', role: 'finisher', rarity: 'rare',
       cost: 'X', text: '自分のモンスター1体に+X/+X', targets: ALLY,
       effects: { onPlay: async function (ctx) {
@@ -237,13 +234,21 @@
       flavor: '本は重い。投げればなおさら。',
       effects: { grants: [{ key: 'atkPerHandCard', value: 1 }] } },
     { id: 'time_28', name: '時の加護', type: 'spell', lineage: 'time', role: 'finisher', rarity: 'common',
-      cost: 2, timed: 2, text: '時限2：自分のモンスターすべてに+3/+3',
+      cost: 2, timed: 3, text: '時限3：自分のモンスターすべてに+3/+3', // 2026-12 工房の調整b: 時限2→3
       effects: { onTimed: function (ctx) { return buffAll(ctx, ctx.monstersOf(ctx.me).slice(), { atk: 3, hp: 3 }); } } },
     { id: 'doom_30', name: '死者の力', type: 'spell', lineage: 'doom', role: 'finisher', rarity: 'rare',
-      cost: 2, text: '自分のモンスター1体に、自分の墓地のモンスターの数だけ+1/+1', targets: ALLY,
+      // 2026-12 工房の調整b: 1体→自分のモンスターすべて、墓地のモンスター1体につき+2/+1、吸命を与える
+      cost: 2, text: '自分のモンスターすべてに、自分の墓地のモンスター1体につき+2/+1と「吸命」を与える',
       effects: { onPlay: async function (ctx) {
-        const t = target(ctx), n = ctx.me.grave.filter(isMonsterCard).length;
-        if (t && n > 0) await ctx.buff(t, { atk: n, hp: n }); else if (!n) ctx.log('墓地にモンスターがいない');
+        const n = ctx.me.grave.filter(isMonsterCard).length;
+        const list = ctx.monstersOf(ctx.me).slice();
+        if (!list.length) { ctx.log('自分の場にモンスターがいない'); return; }
+        for (let i = 0; i < list.length; i++) {
+          if (!ctx.game.isInPlay(list[i])) continue;
+          ctx.addKeyword(list[i], 'lifesteal');
+          if (n > 0) await ctx.buff(list[i], { atk: n * 2, hp: n });
+        }
+        ctx.log('自分のモンスターすべてに+' + (n * 2) + '/+' + n + 'と吸命');
       } } },
     { id: 'gen_40', name: '巨人化の秘薬', type: 'spell', lineage: 'generic', role: 'finisher', rarity: 'legend',
       cost: 4, text: '自分のモンスター1体の攻撃力と体力を2倍にする', targets: ALLY,
@@ -293,45 +298,56 @@
 
     // ================================================================ 最大マナ（11）
     { id: 'accel_30', name: '魔力の種', type: 'spell', lineage: 'accel', role: 'fuel', rarity: 'common',
-      cost: 2, text: '最大マナ+1',
+      cost: 1, text: '最大マナ+1', // 2026-12 工房の調整b: コスト2→1
       effects: { onPlay: Fx.gainMaxMana(1) } },
     { id: 'accel_31', name: '炉心の見習い', type: 'monster', lineage: 'accel', role: 'fuel', rarity: 'common',
-      cost: 3, atk: 2, hp: 2, text: '2/2。召喚時、最大マナ+1',
+      cost: 2, atk: 2, hp: 2, text: '2/2。召喚時、最大マナ+1', // 2026-12 工房の調整b: コスト3→2
       effects: { onSummon: Fx.gainMaxMana(1) } },
     { id: 'accel_32', name: '竜脈の紋章', type: 'crest', lineage: 'accel', role: 'engine', rarity: 'rare',
-      cost: 4, text: '自分のターン開始時、最大マナがさらに+1',
+      cost: 3, text: '自分のターン開始時、最大マナがさらに+1', // 2026-12 工房の調整b: コスト4→3
       effects: { grants: [{ key: 'maxManaGainDelta', value: 1 }] } },
     { id: 'accel_33', name: '天井知らず', type: 'spell', lineage: 'accel', role: 'engine', rarity: 'legend',
       cost: 5, text: '最大マナを2倍にする',
       flavor: '上限は、誰かが書き忘れた。',
       effects: { onPlay: function (ctx) { return ctx.gainMaxMana(ctx.me.maxMana); } } },
     { id: 'cycle_29', name: '知識の器', type: 'spell', lineage: 'cycle', role: 'fuel', rarity: 'rare',
-      cost: 1, text: '手札を好きな枚数捨て、1枚につき最大マナ+1',
+      cost: 1, reprise: 1, text: '手札を好きな枚数捨て、1枚につきマナを1回復する。再演（1）', // 2026-12 工房の調整b: 最大マナ+1→マナ回復、再演（1）
       effects: { onPlay: async function (ctx) {
         const hand = ctx.me.hand.filter(function (c) { return c !== ctx.card; });
         if (!hand.length) { ctx.log('捨てる手札がない'); return; }
-        const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: hand.length, upTo: true, filter: function (c2, c) { return hand.indexOf(c) >= 0; }, prompt: '捨てる手札を選ぶ（1枚につき最大マナ+1）' });
+        const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: hand.length, upTo: true, filter: function (c2, c) { return hand.indexOf(c) >= 0; }, prompt: '捨てる手札を選ぶ（1枚につきマナ+1）' });
         if (!picked.length) { ctx.log('何も捨てなかった'); return; }
         await ctx.discard(picked);
-        await ctx.gainMaxMana(picked.length);
+        await ctx.gainMana(picked.length);
       } } },
     { id: 'time_30', name: '未来の器', type: 'spell', lineage: 'time', role: 'fuel', rarity: 'common',
-      cost: 1, timed: 2, text: '時限2：最大マナ+3',
-      effects: { onTimed: Fx.gainMaxMana(3) } },
+      cost: 2, timed: 3, text: '時限3：マナ+2。カードを1枚引く', // 2026-12 工房の調整b: コスト1→2、時限2→3、最大マナ+3 → マナ+2と1枚引く
+      effects: { onTimed: Fx.seq(Fx.gainMana(2), Fx.draw(1)) } },
     { id: 'chain_30', name: '雷の器', type: 'spell', lineage: 'chain', role: 'fuel', rarity: 'rare',
-      cost: 0, text: '連鎖数が10以上なら最大マナ+2',
-      effects: { onPlay: Fx.when(Fx.chainAtLeast(10), Fx.gainMaxMana(2), function (ctx) { ctx.log('連鎖数が足りない（10以上で最大マナ+2）'); }) } },
+      // 2026-12 工房の調整b: 作り直し。コスト4、連鎖数1につき「1枚引く」「マナ1回復」「相手に1ダメージ」のどれかをランダムに
+      cost: 4, text: '連鎖数1につき「1枚ドロー」「1マナ回復」「相手に1ダメージ」をランダムに行う',
+      effects: { onPlay: async function (ctx) {
+        const n = ctx.chainOf(ctx.me);
+        const done = [0, 0, 0];
+        for (let i = 0; i < n && ctx.game.winner === null; i++) {
+          const r = ctx.rng.int(3);
+          done[r]++;
+          if (r === 0) await ctx.draw(1); else if (r === 1) await ctx.gainMana(1); else await ctx.damage(ctx.opp, 1);
+        }
+        ctx.log('雷の器：' + done[0] + '枚引き、マナ+' + done[1] + '、' + done[2] + 'ダメージ');
+      } } },
     { id: 'doom_31', name: '命の器', type: 'spell', lineage: 'doom', role: 'fuel', rarity: 'common',
-      cost: 1, text: 'ライフを5失い、最大マナ+2',
-      effects: { onPlay: async function (ctx) { await ctx.loseLife(ctx.me, 5); if (ctx.game.winner === null) ctx.gainMaxMana(2); } } },
+      cost: 0, text: 'ライフを3失い、最大マナ+1', // 2026-12 工房の調整b: コスト1→0、ライフ5→3、最大マナ+2→+1
+      effects: { onPlay: async function (ctx) { await ctx.loseLife(ctx.me, 3); if (ctx.game.winner === null) ctx.gainMaxMana(1); } } },
     { id: 'copy_30', name: '写し取りの杯', type: 'spell', lineage: 'copy', role: 'fuel', rarity: 'rare',
-      cost: 2, text: '最大マナを相手の最大マナと同じにする（相手の方が多いときだけ）',
-      effects: { onPlay: function (ctx) {
+      // 2026-12 工房の調整b: コスト2→1。自分の最大マナの方が多いときは使えない（工房のメモ）
+      cost: 1, text: '最大マナを相手の最大マナと同じにする。自分の最大マナの方が多いときは使えない',
+      effects: { canPlay: function (ctx) { return ctx.me.maxMana <= ctx.opp.maxMana; }, onPlay: function (ctx) {
         const d = ctx.opp.maxMana - ctx.me.maxMana;
         if (d > 0) ctx.gainMaxMana(d); else ctx.log('相手の最大マナの方が多くない');
       } } },
     { id: 'gen_41', name: '魔脈断ち', type: 'spell', lineage: 'generic', role: 'disrupt', rarity: 'rare',
-      cost: 4, text: '相手の最大マナ-2', tags: ['disrupt'],
+      cost: 1, text: '相手の最大マナ-2', tags: ['disrupt'], // 2026-12 工房の調整b: コスト4→1
       effects: { onPlay: function (ctx) { ctx.gainMaxMana(-2, ctx.opp); } } },
     { id: 'gen_42', name: 'マナの巨人', type: 'monster', lineage: 'generic', role: 'finisher', rarity: 'rare',
       // 2026-12 工房の調整: コスト6→5、守護・貫通、召喚時に最大マナ+1
@@ -366,8 +382,8 @@
           await ctx.createOboro('accel_35', ctx.me, 'hand', { costMod: (ctx.card.costMod || 0) + 1 });
         } } },
     { id: 'cycle_30', name: '写本喰いの紙魚', type: 'monster', lineage: 'cycle', role: 'fuel', rarity: 'rare',
-      cost: 1, atk: 1, hp: 1, tags: ['loopPart'],
-      text: '1/1。召喚時、同名の朧カードを山札の一番上に置き、カードを1枚引く',
+      cost: 1, atk: 1, hp: 1, keywords: ['charge'], tags: ['loopPart'], // 2026-12 工房の調整b: 突進
+      text: '1/1。突進。召喚時、同名の朧カードを山札の一番上に置き、カードを1枚引く',
       effects: { onSummon: async function (ctx) {
         await ctx.createOboro('cycle_30', ctx.me, 'deckTop');
         await ctx.draw(1);
@@ -386,8 +402,8 @@
       flavor: '鏡の前で鳴くと、鏡の向こうの雛も鳴く。その向こうの雛も。',
       effects: { onSummon: Fx.phantomOfSelf(2), onPhantomCreated: Fx.dmgOpp(1) } },
     { id: 'time_31', name: '砂粒の妖精', type: 'monster', lineage: 'time', role: 'finisher', rarity: 'rare',
-      cost: 1, atk: 1, hp: 1, tags: ['finisher'],
-      text: '1/1。召喚時、自分の時限カードすべてのカウント-1。これで発動した時限カード1枚につき、相手に2ダメージを与える',
+      cost: 1, atk: 2, hp: 1, tags: ['finisher'], // 2026-12 工房の調整b: 攻撃1→2
+      text: '2/1。召喚時、自分の時限カードすべてのカウント-1。これで発動した時限カード1枚につき、相手に2ダメージを与える',
       effects: { onSummon: async function (ctx) {
         const list = ctx.me.timed.slice();
         if (!list.length) { ctx.log('時限カードがない'); return; }

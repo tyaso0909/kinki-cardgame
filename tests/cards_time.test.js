@@ -27,7 +27,7 @@
     const names = ['時計仕掛けの小鳥', '砂時計の番人', '未来視の梟', '過去からの来訪者', '時の歯車', '時の前借り', '時限爆弾', '未来の手紙', '一瞬の永遠', '時間停止',
       '足止めの砂', '刻む時の紋章', '小さな巻き戻し', '時喰いの砂時計', '刻を統べる竜', '未来から来た英雄', '巻き戻しの鐘', '永遠の午後', '時渡りの剣士', '歴史改変',
       '時の王冠', '時を巡る魔女', '時の果て', '時間逆行', '閉ざされた未来'];
-    const costs = [1, 3, 2, 2, 0, 0, 1, 0, 2, 3, 2, 2, 1, 4, 7, 0, 3, 3, 3, 3, 5, 4, 5, 3, 8];
+    const costs = [0, 3, 2, 2, 0, 0, 1, 0, 3, 3, 2, 2, 1, 4, 7, 0, 3, 3, 3, 5, 5, 4, 5, 3, 8]; // 2026-12b: 小鳥0・一瞬の永遠3・歴史改変5
     const rar = ['common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common', 'common',
       'rare', 'rare', 'rare', 'rare', 'rare', 'rare', 'rare', 'legend', 'legend', 'legend', 'legend', 'taboo'];
     IDS.forEach(function (id, i) {
@@ -63,12 +63,12 @@
     await play(g, 0, 'time_05'); eq(g.players[0].timed[0].timedCount, 1); eq(g.players[0].timed[1].timedCount, 3);
     const guard = byDef(g.players[0].board, 'time_02');
     await g.makeCtx(0, null).destroy(guard);
-    // bomb reached 0 on 番人 death → fired 10
-    eq(g.players[1].life, 30, 'bomb fired');
-    eq(g.players[0].timed.length, 1); eq(g.players[0].timed[0].timedCount, 2, 'hero 3→2');
+    // 2026-12b: 番人の破壊時は時限2の効果を置く（カウントは早めない）
+    eq(g.players[1].life, 40, 'bomb not fired');
+    eq(g.players[0].timed.length, 3); ok(byDef(g.players[0].timed, 'time_tok02'), '番人の時限 placed');
+    eq(byDef(g.players[0].timed, 'time_tok02').timedCount, 2);
     await g.endTurn(0); await g.endTurn(1);
-    // my turn start: natural tick -1 and 刻む時の紋章 -1 → 0 → hero summoned
-    ok(byDef(g.players[0].board, 'time_16'), 'hero arrived'); eq(g.players[0].timed.length, 0);
+    eq(g.players[1].life, 30, 'bomb fired at my turn start');
   });
 
   test('未来視の梟 / 未来の手紙 / 時限爆弾: timed draws & damage', async function () {
@@ -76,10 +76,10 @@
     await play(g, 0, 'time_03'); await play(g, 0, 'time_08'); await play(g, 0, 'time_07');
     eq(g.players[0].timed.length, 3);
     await g.endTurn(0); await g.endTurn(1);
-    eq(g.players[0].hand.length, 6, 'turn draw 1 + owl 2 + letter 3');
-    eq(g.players[0].timed.length, 1); eq(g.players[1].life, 40);
+    eq(g.players[0].hand.length, 3, 'turn draw 1 + owl 2 (letter is 時限2 now)');
+    eq(g.players[0].timed.length, 2); eq(g.players[1].life, 40);
     await g.endTurn(0); await g.endTurn(1);
-    eq(g.players[1].life, 30, 'bomb');
+    eq(g.players[1].life, 30, 'bomb'); eq(g.players[0].hand.length, 3 + 1 + 3, 'letter fired');
     eq(g.players[0].grave.filter(function (c) { return c.defId === 'time_03'; }).length, 0, 'owl timed token was a copy, not a real card');
   });
 
@@ -98,13 +98,14 @@
     eq(g.players[0].maxMana, 4, '5 +1 -2');
   });
 
-  test('一瞬の永遠: monsters attack twice this turn', async function () {
-    const g = await T.sandbox({ p0: { hand: ['time_09'], board: ['tb_vanilla'], mana: 5 } });
+  test('一瞬の永遠 (2026-12b): 時限3 → an extra turn', async function () {
+    const g = await T.sandbox({ p0: { hand: ['time_09'], mana: 5, deck: deck(6) }, p1: { deck: deck(6) } });
     await play(g, 0, 'time_09');
-    const m = g.players[0].board[0];
-    await g.attack(0, m.uid, 'face'); eq(m.attacksLeft, 1);
-    await g.attack(0, m.uid, 'face'); eq(g.players[1].life, 36);
-    eq(g.getAttackers(0).length, 0);
+    eq(g.players[0].timed.length, 1);
+    for (let i = 0; i < 3; i++) { await g.endTurn(0); await g.endTurn(1); }
+    eq(g.players[0].timed.length, 0); eq(g.players[0].extraTurns, 1, 'fired at my 3rd turn start');
+    await g.endTurn(0);
+    eq(g.active, 0); eq(g.streak, 2);
   });
 
   test('時間停止: opponent cannot attack next turn; 足止めの砂: frozen timers + no extra turn', async function () {
@@ -164,25 +165,26 @@
     eq(g.atkOf(g.players[0].board[0]), 3, 'normal turn → 3');
   });
 
-  test('時の果て: life to 1 (non-boss); boss → half', async function () {
-    const g = await T.sandbox({ p0: { hand: ['time_23'], mana: 10, deck: deck(8) }, p1: { life: 200, deck: deck(8) } });
+  test('時の果て (2026-12b): life halved (rounded up) for everyone', async function () {
+    const g = await T.sandbox({ p0: { hand: ['time_23'], mana: 10, deck: deck(8) }, p1: { life: 25, deck: deck(8) } });
     await play(g, 0, 'time_23');
     for (let i = 0; i < 3; i++) { await g.endTurn(0); await g.endTurn(1); }
-    eq(g.players[1].life, 1);
+    eq(g.players[1].life, 13, '25 → 13 (rounded up)');
     if (!G.EnemyDB.has('tb_boss')) G.EnemyDB.register({ id: 'tb_boss', name: 'Bボス', life: 200, deck: [], kind: 'boss', isBoss: true });
     const g2 = await T.sandbox({ p0: { hand: ['time_23', 'time_15'], mana: 20, deck: deck(5) }, p1: { life: 200, deck: deck(5) } });
     g2.players[1].enemyDefId = 'tb_boss';
     await play(g2, 0, 'time_23'); await play(g2, 0, 'time_15');
     await g2.endTurn(0); // 2026-12: the dragon advances every timer by 10 at my turn end
-    eq(g2.players[1].life, 100, 'boss resists: halved');
+    eq(g2.players[1].life, 100, 'boss: halved too');
   });
 
-  test('閉ざされた未来: opponent never gets a turn; I lose 5 each turn start', async function () {
+  test('閉ざされた未来 (2026-12b): opponent never gets a turn; I draw nothing at my turn start (no life loss)', async function () {
     const g = await T.sandbox({ p0: { crests: ['time_25'], mana: 5, deck: deck(6), life: 40 }, p1: { deck: deck(6) } });
+    const h = g.players[0].hand.length;
     await g.endTurn(0);
-    eq(g.active, 0); eq(g.streak, 2); eq(g.players[0].life, 35);
+    eq(g.active, 0); eq(g.streak, 2); eq(g.players[0].life, 40); eq(g.players[0].hand.length, h, 'no draw');
     await g.endTurn(0);
-    eq(g.active, 0); eq(g.players[0].life, 30);
+    eq(g.active, 0); eq(g.players[0].life, 40); eq(g.players[0].deck.length, 6);
   });
 
   // ---- SPEC combos ----
@@ -221,58 +223,44 @@
     eq(g.players[0].board.length, 2, 'dragon + hero');
   });
 
-  test('コンボ 鐘でマナ爆発を2回: rewind to turn start keeping hand', async function () {
-    const g = await T.sandbox({ p0: { hand: ['tb_manaburst', 'tb_bolt'], crests: ['time_17'], mana: 3, deck: deck(4) }, p1: { deck: deck(4) } });
-    // move past the sandbox turn so a real turn snapshot (with mana) exists
-    await g.endTurn(0); await g.endTurn(1);
-    const startMana = g.players[0].mana;
+  test('コンボ 鐘 (2026-12b): once per turn, a card I used this turn goes from the grave back to my hand', async function () {
+    const g = await T.sandbox({ p0: { hand: ['tb_manaburst', 'tb_bolt'], crests: ['time_17'], grave: ['tb_zero'], mana: 3, deck: deck(4) }, p1: { deck: deck(4) } });
+    eq(g.getAbilities(0).length, 0, 'nothing used this turn yet (an old grave card does not count)');
     await play(g, 0, 'tb_manaburst'); await play(g, 0, 'tb_bolt');
-    eq(g.players[1].life, 35); eq(g.players[0].mana, startMana + 5);
+    eq(g.players[1].life, 35);
     const ab = g.getAbilities(0); eq(ab.length, 1, 'bell available');
     await g.useAbility(0, ab[0].uid, []);
-    eq(g.players[1].life, 40, 'damage undone'); eq(g.players[0].mana, startMana, 'mana back to turn start');
-    eq(g.players[0].hand.length, 1, 'hand kept as it is now (spells spent)');
+    eq(g.players[0].hand.length, 1, 'one used card back in hand');
+    ok(['tb_manaburst', 'tb_bolt'].indexOf(g.players[0].hand[0].defId) >= 0);
+    eq(g.players[1].life, 35, 'nothing is rewound');
     eq(g.getAbilities(0).length, 0, 'once per turn');
-    // 2回目: 坩堝などで再度爆発できる（手札に残っていれば）
+    await g.endTurn(0); await g.endTurn(1);
+    eq(g.getAbilities(0).length, 0, 'last turn\'s cards do not count');
   });
 
-  test('コンボ 時間逆行: back to my turn start 2 turns ago, hand+grave kept, card exiled', async function () {
-    const g = await T.sandbox({ p0: { hand: ['time_24', 'tb_zero'], mana: 10, deck: deck(6), life: 40 }, p1: { hand: ['tb_bolt', 'tb_bolt', 'tb_curse3'], deck: deck(6) } });
-    await g.endTurn(0);                         // T2: P1
-    g.players[1].mana = 5; await play(g, 1, 'tb_bolt'); await g.endTurn(1);
-    await g.endTurn(0);                         // T3: P0 (snapshot A), T4: P1
+  test('コンボ 時間逆行 (2026-12b): both lives go back to the start of the opponent\'s last turn; not exiled', async function () {
+    const g = await T.sandbox({ p0: { hand: ['time_24', 'tb_bolt'], mana: 10, deck: deck(6), life: 40 }, p1: { hand: ['tb_bolt', 'tb_bolt', 'tb_curse3'], deck: deck(6), life: 40 } });
+    await g.endTurn(0);                         // T2: P1 starts (snapshot: P0 40, P1 40)
     g.players[1].mana = 5; await play(g, 1, 'tb_bolt'); await play(g, 1, 'tb_curse3'); await g.endTurn(1);
-    // T5: P0. life 30, curse 3.
-    eq(g.players[0].life, 30); eq(g.players[0].curse, 3);
-    await play(g, 0, 'tb_zero');
+    // T3: P0. life 35, curse 3
+    eq(g.players[0].life, 35);
+    await play(g, 0, 'tb_bolt'); eq(g.players[1].life, 35);
     g.players[0].mana = 10;
     await play(g, 0, 'time_24');
-    eq(g.players[0].life, 35, 'back to turn 3 start (after the first bolt)'); eq(g.players[0].curse, 0);
-    eq(g.players[0].exile.length, 1); eq(g.players[0].exile[0].defId, 'time_24', 'exiled');
-    ok(byDef(g.players[0].grave, 'tb_zero'), 'grave kept');
-    ok(!byDef(g.players[0].hand, 'time_24'), 'not back in hand');
-    ok(byDef(g.players[1].hand, 'tb_curse3') && byDef(g.players[1].hand, 'tb_bolt'), 'opponent hand restored (second bolt + curse back in hand)');
-    eq(g.players[1].grave.length, 1, 'only the first bolt is in the opponent grave');
+    eq(g.players[0].life, 40, 'my life back to the start of their turn'); eq(g.players[1].life, 40, 'theirs too');
+    eq(g.players[0].curse, 3, 'only life is restored');
+    ok(byDef(g.players[0].grave, 'time_24'), 'goes to the grave (not exiled)'); eq(g.players[0].exile.length, 0);
     eq(g.turn, 3); eq(g.active, 0);
   });
 
-  test('コンボ 歴史改変: undo one opponent play from the previous turn (damage back, monsters gone)', async function () {
-    const g = await T.sandbox({ p0: { hand: ['time_20'], mana: 10, deck: deck(6), chooser: T.lastChooser }, p1: { hand: ['tb_bolt', 'tb_rush'], deck: deck(6) } });
-    await g.endTurn(0);
-    g.players[1].mana = 5;
-    await play(g, 1, 'tb_bolt'); await play(g, 1, 'tb_rush');
-    await g.endTurn(1);
-    eq(g.players[0].life, 35); eq(g.players[1].board.length, 1);
-    // lastChooser picks the last option = tb_rush → its monster vanishes
-    g.players[0].mana = 10;
+  test('コンボ 歴史改変 (2026-12b): both graves and exiles go back into the decks; heal by the number of cards returned', async function () {
+    const g = await T.sandbox({ p0: { hand: ['time_20'], grave: ['tb_zero', 'tb_zero'], mana: 10, deck: deck(3), life: 20 }, p1: { grave: ['tb_bolt', 'tb_bolt', 'tb_bolt'], deck: deck(3) } });
+    g.players[0].maxLife = 40;
+    g.addCard(0, 'tb_zero', 'exile'); g.addCard(1, 'tb_zero', 'exile');
     await play(g, 0, 'time_20');
-    eq(g.players[1].board.length, 0, 'summoned monster removed'); eq(g.players[0].life, 35, 'bolt untouched');
-    // second game: pick the bolt (default chooser = first option)
-    const g2 = await T.sandbox({ p0: { hand: ['time_20'], mana: 10, deck: deck(6) }, p1: { hand: ['tb_bolt', 'tb_rush'], deck: deck(6) } });
-    await g2.endTurn(0); g2.players[1].mana = 5;
-    await play(g2, 1, 'tb_bolt'); await play(g2, 1, 'tb_rush'); await g2.endTurn(1);
-    g2.players[0].mana = 10;
-    await play(g2, 0, 'time_20');
-    eq(g2.players[0].life, 40, 'damage reverted'); eq(g2.players[1].board.length, 1, 'monster stays');
+    eq(g.players[0].life, 20 + 7, '2 + 1 + 3 + 1 cards returned');
+    eq(g.players[0].deck.length, 3 + 3); eq(g.players[1].deck.length, 3 + 4);
+    eq(g.players[0].exile.length, 0); eq(g.players[1].exile.length, 0); eq(g.players[1].grave.length, 0);
+    eq(g.players[0].grave.length, 1, 'only 歴史改変 itself (it resolves first)');
   });
 })(globalThis.G);

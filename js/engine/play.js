@@ -75,6 +75,8 @@
           const ctx = this.makeCtx(pIdx, inst);
           if (opts.isCopy || inst.isCopy) inst.zone = 'void';
           else if (inst.flags.reprised || opts.exileAfter || def.effects.exileAfterUse) await ctx.exile(inst); // exileAfterUse: 奪われた砂時計
+          else if (inst.flags.graveToDeckBottom) { delete inst.flags.graveToDeckBottom; await ctx.bounceToDeckBottom(inst); } // 終わりなき頁
+          else if (this.status(pIdx, 'spellsReturnToDeckTop')) await ctx.bounceToDeckTop(inst); // 永劫の書（2026-12 工房の調整b）
           else if (this.status(pIdx, 'spellsReturnToHand') || def.effects.returnsToHand) await ctx.returnToHand(inst);
           else if (def.effects.returnsToDeckTop) await ctx.bounceToDeckTop(inst);
           else await ctx.toGrave(inst, { reason: 'resolved' });
@@ -150,8 +152,11 @@
     this.removeFromZone(inst); this._ver++;
     inst.zone = 'limbo';
     if (from === 'grave' && def.reprise !== null && !this.status(pIdx, 'gravePlayable')) inst.flags.reprised = true;
+    // 終わりなき頁（2026-12 工房の調整b）: 墓地から使った魔法は、使ったあと墓地ではなく山札の一番下へ
+    else if (from === 'grave' && def.type === 'spell' && this.status(pIdx, 'gravePlayable') && this.status(pIdx, 'gravePlayedToDeckBottom')) inst.flags.graveToDeckBottom = true;
     // chain / bookkeeping
     p.playedThisTurn.push(def.id);
+    inst.flags.playedTurn = this.turn; // 巻き戻しの鐘: このターン使ったカード
     p.stats.cardsPlayed++;
     this.bumpAccumulate(p);
     this.addLog(p.name + 'は' + def.name + 'を使った' + (from === 'grave' ? '（墓地から）' : '') + (finalCost ? '（コスト' + finalCost + '）' : ''));
@@ -193,7 +198,7 @@
         const ctx = callerCtx || this.makeCtx(pIdx, copyInst);
         await ctx.addChain(1, p);
       }
-      if (!copyFlag) { p.playedThisTurn.push(def.id); p.stats.cardsPlayed++; this.bumpAccumulate(p); }
+      if (!copyFlag) { p.playedThisTurn.push(def.id); p.stats.cardsPlayed++; this.bumpAccumulate(p); copyInst.flags.playedTurn = this.turn; }
       await this.trigger('onCardPlayed', { card: copyInst, who: pIdx, isCopy: copyFlag, cost: 0, from: 'cast', def: def });
       if (def.type === 'spell') await this.trigger('onSpellPlayed', { card: copyInst, who: pIdx, isCopy: copyFlag, def: def });
       await this.resolveCard(copyInst, pIdx, { isCopy: copyFlag, choices: opts.choices, targets: opts.targets, exileAfter: opts.exileAfter, actAs: opts.actAs });

@@ -33,7 +33,7 @@
     await play(g, 0, 'cycle_33');
     ok(g.hasKeyword(mon(g, 0, 'cycle_33'), 'guard'));
     eq(g.players[0].hand.filter(function (c) { return c.defId === 'accel_36'; }).length, 2, 'both dragons back in hand');
-    eq(g.players[1].life, 40 - 4, '2 + 2 with no enemy monsters → the opponent');
+    eq(g.players[1].life, 40 - 2, '1 + 1 (炎竜の幼体はコスト1) with no enemy monsters → the opponent');
   });
 
   test('千年の時竜 / 終わらぬ刻の巨人: cost −1 at each of my turn starts while in hand', async function () {
@@ -47,11 +47,11 @@
     ok(DB.get('time_26').keywords.indexOf('double') >= 0 && DB.get('time_26').keywords.indexOf('lifesteal') >= 0, '巨人: 連撃・吸命');
   });
 
-  test('溶岩の巨竜: fetches a dragon, hand dragons −2, 4 damage per mana gained by an effect', async function () {
-    const g = await T.sandbox({ p0: { hand: ['accel_27', 'accel_06'], mana: 10, deck: ['accel_38'].concat(filler(5)) }, p1: { deck: filler(3) } });
+  test('溶岩の巨竜 (2026-12b): 加護・貫通; the opponent has 3 less mana next turn; 4 damage per mana gained by an effect', async function () {
+    const g = await T.sandbox({ p0: { hand: ['accel_27', 'accel_06'], mana: 10, deck: filler(5) }, p1: { deck: filler(3), maxMana: 5 } });
     await play(g, 0, 'accel_27');
-    const dragon = byDef(g.players[0].hand, 'accel_38');
-    ok(dragon, 'searched a dragon'); eq(g.costOf(0, dragon), 9 - 2 - 2, '−2 (巨竜) and −2 (the 巨竜 on board is a dragon)');
+    const m = mon(g, 0, 'accel_27');
+    ok(g.hasKeyword(m, 'ward') && g.hasKeyword(m, 'pierce') && !g.hasKeyword(m, 'rush'), '加護・貫通（速攻なし）');
     const life = g.players[1].life;
     await play(g, 0, 'accel_06'); // 火種: mana +1
     eq(g.players[1].life, life - 4);
@@ -133,12 +133,14 @@
     const r = await g.useAbility(0, ab.uid, []);
     ok(r.ok, 'taboo summon: ' + r.reason);
     eq(g.players[0].maxMana, 6 + 3 + 2); eq(g.players[0].mana, g.players[0].maxMana, 'refilled');
-    ok(g.players[1].life < 200, 'mana gained this turn → damage');
+    eq(g.players[1].life, 200, '2026-12b: no damage on summon');
+    await g.endTurn(0);
+    ok(g.players[1].life < 200, 'mana gained this turn → damage at the end of my turn');
   });
 
-  test('虚無の顎: cost 4, 3/4; 書庫の小人 1/1', function () {
-    const d = DB.get('gen_26'); eq(d.cost, 4); eq(d.atk, 3); eq(d.hp, 4);
-    eq(DB.get('cycle_01').atk, 1); eq(DB.get('cycle_21').cost, 5);
+  test('虚無の顎: cost 4, 5/3 (2026-12b); 書庫の小人 1/2 (2026-12b)', function () {
+    const d = DB.get('gen_26'); eq(d.cost, 4); eq(d.atk, 5); eq(d.hp, 3);
+    eq(DB.get('cycle_01').atk, 1); eq(DB.get('cycle_01').hp, 2); eq(DB.get('cycle_21').cost, 3);
   });
 
   test('曇った姿見: the first time either deck runs out, its grave is shuffled back in instead of losing', async function () {

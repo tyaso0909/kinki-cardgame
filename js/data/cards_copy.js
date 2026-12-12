@@ -59,20 +59,6 @@
   }
 
   // Last spell the opponent used (copier cards skipped): previous turn's actions → lastSpellDefId → newest grave spell.
-  function lastOppSpell(ctx) {
-    const g = ctx.game;
-    const acts = g.prevTurnActions || [];
-    for (let i = acts.length - 1; i >= 0; i--) {
-      const a = acts[i];
-      if (a.type === 'play' && a.who === ctx.opp.idx && DB.get(a.defId).type === 'spell' && copyable(a.defId)) return { defId: a.defId, targetDefs: a.targetDefs };
-    }
-    if (ctx.opp.lastSpellDefId && copyable(ctx.opp.lastSpellDefId)) return { defId: ctx.opp.lastSpellDefId, targetDefs: null };
-    for (let i = ctx.opp.grave.length - 1; i >= 0; i--) {
-      const c = ctx.opp.grave[i];
-      if (isSpell(c) && copyable(c.defId)) return { defId: c.defId, targetDefs: null };
-    }
-    return null;
-  }
 
   // Cast a copy of a spell as ctx.me's own effect. Reserve spells become a reserve against ctx.opp.
   // Refuses copier cards and nesting deeper than COPY_DEPTH_MAX.
@@ -112,7 +98,7 @@
     // 2
     {
       id: 'copy_02', name: '霧の双子', type: 'monster', lineage: 'copy', role: 'fuel', rarity: 'common',
-      cost: 2, atk: 1, hp: 1, text: '1/1。召喚時、このカードの幻影を1体出す',
+      cost: 2, atk: 1, hp: 1, keywords: ['double'], text: '1/1。連撃。召喚時、このカードの幻影を1体出す', // 2026-12 工房の調整b: 連撃
       flavor: 'どちらが先に生まれたかで、まだ揉めている。',
       tags: ['phantomMaker', 'loopPart'],
       effects: { onSummon: Fx.phantomOfSelf(1) }
@@ -144,15 +130,15 @@
     // 6
     {
       id: 'copy_06', name: '幻灯の呪文', type: 'spell', lineage: 'copy', role: 'fuel', rarity: 'common',
-      cost: 0, text: '自分の場のモンスター1体の幻影を1体出す',
+      cost: 0, text: '自分の場のモンスター1体の幻影を2体出す', // 2026-12 工房の調整b: 1体→2体
       targets: { kind: 'monster', side: 'ally', count: 1, prompt: '幻影を出すモンスターを選ぶ' },
       tags: ['phantomMaker'],
-      effects: { onPlay: Fx.phantomOfTarget(1) }
+      effects: { onPlay: Fx.phantomOfTarget(2) }
     },
     // 7
     {
       id: 'copy_07', name: '多重詠唱', type: 'spell', lineage: 'copy', role: 'engine', rarity: 'common',
-      cost: 2, text: 'このターンに直前に使った魔法を、もう一度発動する',
+      cost: 2, reprise: 2, text: 'このターンに直前に使った魔法を、もう一度発動する。再演（2）', // 2026-12 工房の調整b: 再演（2）
       effects: {
         onPlay: async function (ctx) {
           const a = lastSpellActionOf(ctx.game, ctx.me.idx, 'copy_07');
@@ -181,14 +167,15 @@
     // 10
     {
       id: 'copy_10', name: '盗み見の鏡', type: 'spell', lineage: 'copy', role: 'disrupt', rarity: 'common',
-      cost: 1, text: '相手が最後に使った魔法をコピーして、自分の効果として使う',
+      // 2026-12 工房の調整b: 「相手が最後に使った魔法」→「相手の墓地の魔法を1枚選んで」
+      cost: 1, text: '相手の墓地の魔法を1枚コピーして、自分の効果として使う',
       tags: ['disrupt'],
       effects: {
         onPlay: async function (ctx) {
-          const last = lastOppSpell(ctx);
-          if (!last) { ctx.log('相手はまだ魔法を使っていない'); return; }
-          ctx.log('鏡が' + DB.get(last.defId).name + 'を映した');
-          await castCopyAsMine(ctx, last.defId, last.targetDefs);
+          const picked = await ctx.pick({ kind: 'graveCard', side: 'enemy', count: 1, filter: function (c2, c) { return isSpell(c) && copyable(c.defId); }, prompt: 'コピーする相手の墓地の魔法を選ぶ' });
+          if (!picked[0]) { ctx.log('相手の墓地にコピーできる魔法がない'); return; }
+          ctx.log('鏡が' + DB.get(picked[0].defId).name + 'を映した');
+          await castCopyAsMine(ctx, picked[0].defId, null);
         }
       }
     },
@@ -221,14 +208,14 @@
     // 14
     {
       id: 'copy_14', name: '双面の魔導士', type: 'monster', lineage: 'copy', role: 'engine', rarity: 'rare',
-      cost: 4, atk: 2, hp: 4, text: '2/4。常在：自分の魔法はすべて2回発動する',
+      cost: 4, atk: 2, hp: 4, keywords: ['double'], text: '2/4。連撃。常在：自分の魔法はすべて2回発動する', // 2026-12 工房の調整b: 連撃
       flavor: '片方が嘘をつくと、もう片方が謝る。',
       effects: { grants: [{ key: 'spellMultiplier', value: 2 }] }
     },
     // 15
     {
       id: 'copy_15', name: '千の顔の怪盗', type: 'monster', lineage: 'copy', role: 'disrupt', rarity: 'rare',
-      cost: 3, atk: 2, hp: 2, text: '2/2。召喚時、相手の場のモンスター1体の幻影を自分の場に出す',
+      cost: 3, atk: 3, hp: 3, text: '3/3。召喚時、相手の場のモンスター1体の幻影を自分の場に出す', // 2026-12 工房の調整b: 2/2→3/3
       tags: ['phantomMaker', 'disrupt'],
       effects: {
         onSummon: async function (ctx) {
@@ -241,7 +228,7 @@
     // 16
     {
       id: 'copy_16', name: '分裂する粘体', type: 'monster', lineage: 'copy', role: 'fuel', rarity: 'rare',
-      cost: 2, atk: 1, hp: 1, text: '1/1。破壊時、このカードの幻影を2体出す（幻影も破壊時に分裂する）',
+      cost: 2, atk: 1, hp: 2, text: '1/2。破壊時、このカードの幻影を2体出す（幻影も破壊時に分裂する）', // 2026-12 工房の調整b: 体力1→2
       flavor: '数えるのをやめたとき、はじめて静かになる。',
       tags: ['phantomMaker', 'loopPart'],
       effects: { phantomDeathEffects: true, onDeath: Fx.phantomOfSelf(2) }
@@ -249,8 +236,12 @@
     // 17
     {
       id: 'copy_17', name: '鏡の湖', type: 'field', lineage: 'copy', role: 'engine', rarity: 'rare',
-      cost: 3, text: 'お互い、魔法はすべて2回発動する。展開時：カードを1枚引く',
-      effects: { grants: [{ key: 'spellMultiplier', value: 2, side: 'any' }], onPlace: Fx.draw(1) }
+      // 2026-12 工房の調整b: 展開時の効果を「1枚引く」→「墓地の魔法1枚を手札に戻す」
+      cost: 3, text: 'お互い、魔法はすべて2回発動する。展開時：自分の墓地から魔法を1枚手札に戻す',
+      effects: { grants: [{ key: 'spellMultiplier', value: 2, side: 'any' }], onPlace: async function (ctx) {
+        const picked = await ctx.pick({ kind: 'graveCard', side: 'ally', count: 1, filter: function (c2, c) { return isSpell(c); }, prompt: '手札に戻す魔法を選ぶ' });
+        if (picked[0]) await ctx.returnToHand(picked[0]); else ctx.log('墓地に魔法がない');
+      } }
     },
     // 18
     {
@@ -284,22 +275,28 @@
     // 21
     {
       id: 'copy_21', name: '鏡界の女王', type: 'monster', lineage: 'copy', role: 'engine', rarity: 'legend',
-      cost: 5, atk: 3, hp: 5, text: '3/5。常在：自分の幻影も、出たときに召喚時効果を発動してよい',
+      // 2026-12 工房の調整b: 不可侵。召喚時、自分のモンスター1体の幻影を1体出す
+      cost: 5, atk: 3, hp: 5, keywords: ['untouchable'], text: '3/5。不可侵。召喚時、自分のモンスターの幻影を1体出す。常在：自分の幻影は召喚時の効果を発動できる',
       flavor: '鏡の国に王はいない。女王が映っているだけだ。',
-      tags: ['loopPart'],
-      effects: { grants: [{ key: 'phantomSummonEffects', value: true }] }
+      tags: ['loopPart', 'phantomMaker'],
+      effects: { grants: [{ key: 'phantomSummonEffects', value: true }], onSummon: async function (ctx) {
+        // 女王どうしで幻影を出し合い続けないよう、鏡界の女王は選べない
+        const picked = await ctx.pick({ kind: 'monster', side: 'ally', count: 1, filter: function (c2, m) { return m.defId !== 'copy_21'; }, prompt: '幻影を出す自分のモンスターを選ぶ' });
+        if (picked[0]) await ctx.createPhantom(picked[0], ctx.me, { count: 1 });
+        else ctx.log('幻影を出せる自分のモンスターがいない');
+      } }
     },
     // 22
     {
       id: 'copy_22', name: '複写の大魔典', type: 'spell', lineage: 'copy', role: 'engine', rarity: 'legend',
-      cost: 2, text: '自分の墓地の魔法1枚のコピーを手札に加える。その後、このカードのコピーを手札に加える',
+      // 2026-12 工房の調整b: コピー＋自分のコピー → 墓地の魔法1枚の朧を手札に加える。再演（2）
+      cost: 2, reprise: 2, text: '自分の墓地の魔法1枚の朧を手札に加える。再演（2）',
       tags: ['loopPart'],
       effects: {
         onPlay: async function (ctx) {
-          const picked = await ctx.pick({ kind: 'graveCard', side: 'ally', count: 1, filter: function (c2, c) { return isSpell(c) && copyable(c.defId); }, prompt: 'コピーする魔法を選ぶ' });
-          if (picked[0]) await ctx.addToHand(picked[0].defId, ctx.me, { isCopy: true });
-          else ctx.log('墓地にコピーできる魔法がない');
-          await ctx.addToHand('copy_22', ctx.me, { isCopy: true });
+          const picked = await ctx.pick({ kind: 'graveCard', side: 'ally', count: 1, filter: function (c2, c) { return isSpell(c) && copyable(c.defId); }, prompt: '朧にする魔法を選ぶ' });
+          if (picked[0]) await ctx.createOboro(picked[0].defId, ctx.me, 'hand');
+          else ctx.log('墓地に朧にできる魔法がない');
         }
       }
     },
@@ -307,24 +304,26 @@
     {
       id: 'copy_23', name: '万象を映す魔神', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: ×3 → ×4、その後、自分の場のモンスターの数だけマナを回復する
-      cost: 8, atk: 0, hp: 0, keywords: ['rush'],
-      text: '0/0。速攻。召喚時、攻撃と体力が「自分の場のモンスター（幻影を含む）の数×4」になり、その数だけマナを回復する',
+      // 2026-12 工房の調整b: コスト8→12、場のモンスター1体につきコスト-1、マナ回復なし、貫通
+      cost: 12, atk: 0, hp: 0, keywords: ['rush', 'pierce'],
+      text: '0/0。速攻・貫通。自分の場のモンスター1体につき、このカードのコスト-1。召喚時、攻撃と体力が「自分の場のモンスター（幻影を含む）の数×4」になる',
+      flavor: 'この世は幻影だらけである',
       tags: ['finisher'],
       effects: {
+        costMod: function (ctx) { return -ctx.monstersOf(ctx.me).length; },
         onSummon: async function (ctx) {
           const k = ctx.monstersOf(ctx.me).length;
           const n = k * 4;
           ctx.card.atk = n; ctx.card.hp = n; ctx.card.maxHp = n; ctx.card.damage = 0;
           ctx.log('魔神は' + n + '/' + n + 'になった');
           ctx.emit('buff', { uid: ctx.card.uid, atk: n, hp: n, set: true });
-          if (k > 0) await ctx.gainMana(k);
         }
       }
     },
     // 24
     {
       id: 'copy_24', name: '盗まれた奇跡', type: 'spell', lineage: 'copy', role: 'disrupt', rarity: 'legend',
-      cost: 3, text: '相手の墓地の魔法をすべてコピーし、好きな順番でコストを払わずに使う',
+      cost: 4, text: '相手の墓地の魔法をすべてコピーし、好きな順番でコストを払わずに使う', // 2026-12 工房の調整b: コスト3→4
       tags: ['disrupt'],
       effects: {
         onPlay: async function (ctx) {

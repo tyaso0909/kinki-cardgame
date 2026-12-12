@@ -31,7 +31,7 @@
       ['消えない残像', 1, 'common', 'crest'], ['双面の魔導士', 4, 'rare', 'monster'], ['千の顔の怪盗', 3, 'rare', 'monster'],
       ['分裂する粘体', 2, 'rare', 'monster'], ['鏡の湖', 3, 'rare', 'field'], ['幻影増殖', 3, 'rare', 'spell'],
       ['幻影の総攻撃', 2, 'rare', 'spell'], ['無限回廊', 3, 'rare', 'crest'], ['鏡界の女王', 5, 'legend', 'monster'],
-      ['複写の大魔典', 2, 'legend', 'spell'], ['万象を映す魔神', 8, 'legend', 'monster'], ['盗まれた奇跡', 3, 'legend', 'spell'],
+      ['複写の大魔典', 2, 'legend', 'spell'], ['万象を映す魔神', 12, 'legend', 'monster'], ['盗まれた奇跡', 4, 'legend', 'spell'], // 2026-12b: 魔神12・奇跡4
       ['鏡合わせの世界', 6, 'taboo', 'crest']
     ];
     spec.forEach(function (s, i) {
@@ -52,6 +52,7 @@
         p1: { board: ['copy_03'], hand: ['copy_05'], deck: filler(8), grave: ['copy_19', 'copy_06', 'accel_11'] }
       });
       g.players[1].lastSpellDefId = 'copy_19';
+      if (id === 'copy_30') g.players[1].maxMana = 30; // 写し取りの杯: 自分の最大マナの方が多いと使えない
       const c = byDef(g.players[0].hand, id);
       const def = DB.get(id);
       const choices = {};
@@ -72,14 +73,14 @@
     await play(g, 0, 'copy_02'); eq(g.players[0].phantoms.length, 1); ok(g.players[0].phantoms[0].isPhantom);
     await play(g, 0, 'copy_01'); eq(g.players[0].phantoms.length, 2, 'goblin copies first ally (影の群狼) — no onSummon on phantom');
     eq(g.players[1].life, 40);
-    await play(g, 0, 'copy_06', { targets: [g.players[0].board[0].uid] }); eq(g.players[0].phantoms.length, 3);
+    await play(g, 0, 'copy_06', { targets: [g.players[0].board[0].uid] }); eq(g.players[0].phantoms.length, 4, '2026-12b: 幻灯は2体');
     await play(g, 0, 'copy_09', { targets: [g.players[0].board[0].uid] });
-    eq(g.players[0].phantoms.length, 5);
+    eq(g.players[0].phantoms.length, 6);
     const guards = g.players[0].phantoms.filter(function (p) { return p.keywords.indexOf('guard') >= 0; });
     eq(guards.length, 2);
     eq(g.players[0].board.length, 3, 'phantoms do not use board slots');
     await g.endTurn(0);
-    eq(g.players[0].phantoms.length, 5, 'still there on the opponent turn');
+    eq(g.players[0].phantoms.length, 6, 'still there on the opponent turn');
     await g.endTurn(1);
     eq(g.players[0].phantoms.length, 0, 'vanished at the end of the opponent turn');
   });
@@ -108,9 +109,10 @@
     const g = await T.sandbox({ p0: { hand: ['copy_06', 'copy_07', 'copy_07'], board: ['copy_02'], mana: 10 } });
     await play(g, 0, 'copy_06', { targets: [g.players[0].board[0].uid] });
     await play(g, 0, 'copy_07');
-    eq(g.players[0].phantoms.length, 2, '幻灯 replayed with re-resolved target');
+    eq(g.players[0].phantoms.length, 4, '幻灯 (2 phantoms, 2026-12b) replayed with re-resolved target');
     await play(g, 0, 'copy_07');
-    eq(g.players[0].phantoms.length, 3, 'second 多重詠唱 still replays 幻灯 (skips itself)');
+    eq(g.players[0].phantoms.length, 6, 'second 多重詠唱 still replays 幻灯 (skips itself)');
+    eq(DB.get('copy_07').reprise, 2, '2026-12b: 再演（2）');
   });
 
   test('盗み見の鏡: copies the opponent\'s last spell as my own effect', async function () {
@@ -159,8 +161,8 @@
   test('双面の魔導士 / 鏡の湖: spells fire twice (lake for both)', async function () {
     const g = await T.sandbox({ p0: { hand: ['copy_19'], board: ['copy_14'], mana: 2 } });
     await play(g, 0, 'copy_19'); eq(g.players[1].life, 34);
-    const g2 = await T.sandbox({ p0: { hand: ['copy_17', 'basic_01'], mana: 5, deck: filler(3) }, p1: { hand: ['basic_01'], deck: filler(3) } });
-    await play(g2, 0, 'copy_17'); eq(g2.players[0].hand.length, 2, 'expand: draw 1');
+    const g2 = await T.sandbox({ p0: { hand: ['copy_17', 'basic_01'], grave: ['copy_05'], mana: 5, deck: filler(3) }, p1: { hand: ['basic_01'], deck: filler(3) } });
+    await play(g2, 0, 'copy_17'); eq(g2.players[0].hand.length, 2, '2026-12b expand: a spell back from my grave'); ok(byDef(g2.players[0].hand, 'copy_05'));
     await play(g2, 0, 'basic_01'); eq(g2.players[1].life, 34);
     await g2.endTurn(0); g2.players[1].mana = 2;
     await play(g2, 1, 'basic_01'); eq(g2.players[0].life, 34, 'opponent spells also doubled');
@@ -199,32 +201,37 @@
     await play(g2, 0, 'copy_01'); eq(g2.players[0].phantoms.length, 30);
   });
 
-  test('複写の大魔典: copy of a grave spell + copy of itself; copies are playable', async function () {
+  test('複写の大魔典 (2026-12b): 朧 of a grave spell to hand (no self-copy); 再演（2）from the grave, then exiled', async function () {
     const g = await T.sandbox({ p0: { hand: ['copy_22'], grave: ['copy_19'], board: ['copy_02'], mana: 10 } });
     await play(g, 0, 'copy_22');
-    eq(g.players[0].hand.length, 2);
-    ok(g.players[0].hand.every(function (c) { return c.isCopy; }));
-    ok(byDef(g.players[0].hand, 'copy_19')); ok(byDef(g.players[0].hand, 'copy_22'));
+    eq(g.players[0].hand.length, 1);
+    const ob = byDef(g.players[0].hand, 'copy_19');
+    ok(ob && ob.oboro && !ob.isCopy, '朧 of 幻影の総攻撃');
     await play(g, 0, 'copy_19'); eq(g.players[1].life, 37);
-    eq(g.players[0].grave.length, 2, 'copies do not go to grave (original 総攻撃 + original 大魔典)');
-    await play(g, 0, 'copy_22'); eq(g.players[0].hand.length, 2, 'the copied 大魔典 chains again');
+    eq(g.players[0].grave.length, 3, '朧 goes to the grave like a normal card (総攻撃 ×2 + 大魔典)');
+    await play(g, 0, 'copy_22'); // from the grave: 再演（2）
+    eq(g.players[0].mana, 10 - 2 - 2 - 2);
+    ok(byDef(g.players[0].exile, 'copy_22'), 'exiled after 再演');
+    eq(g.players[0].hand.filter(function (c) { return c.defId === 'copy_19'; }).length, 1);
   });
 
-  test('万象を映す魔神 (2026-12): stats = monsters×4, +1 mana per monster, rush', async function () {
-    const g = await T.sandbox({ p0: { hand: ['copy_23'], board: ['copy_02'], phantoms: ['copy_02', 'copy_02'], mana: 8 } });
+  test('万象を映す魔神 (2026-12b): cost 12 −1 per my monster; stats = monsters×4 (no mana); rush・pierce', async function () {
+    const g = await T.sandbox({ p0: { hand: ['copy_23'], board: ['copy_02'], phantoms: ['copy_02', 'copy_02'], mana: 12 } });
     const cost = g.costOf(0, byDef(g.players[0].hand, 'copy_23'));
+    eq(cost, 12 - 3);
     await play(g, 0, 'copy_23');
     const d = byDef(g.players[0].board, 'copy_23');
     eq(g.atkOf(d), 16); eq(g.hpOf(d), 16, '4 monsters incl. itself ×4');
-    eq(g.players[0].mana, 8 - cost + 4, '+1 mana per monster');
+    eq(g.players[0].mana, 12 - cost, 'no mana back');
+    ok(g.hasKeyword(d, 'pierce'));
     ok(g.getAttackers(0).some(function (a) { return a.uid === d.uid; }));
   });
 
   test('盗まれた奇跡: copies every spell in opponent grave, chosen order (lastChooser = reverse)', async function () {
-    const g = await T.sandbox({ p0: { hand: ['copy_24'], board: ['copy_02'], mana: 3, deck: filler(3), chooser: T.lastChooser }, p1: { grave: ['copy_06', 'copy_19', 'copy_01', 'accel_21'] } });
+    const g = await T.sandbox({ p0: { hand: ['copy_24'], board: ['copy_02'], mana: 4, deck: filler(3), chooser: T.lastChooser }, p1: { grave: ['copy_06', 'copy_19', 'copy_01', 'accel_21'] } });
     await play(g, 0, 'copy_24');
     // reverse order: 黄金の水門 (+5), 幻影の総攻撃 (1 monster → 3), 幻灯 (phantom of first ally → now 2 monsters)
-    eq(g.players[0].mana, 5); eq(g.players[1].life, 37); eq(g.players[0].phantoms.length, 1);
+    eq(g.players[0].mana, 5); eq(g.players[1].life, 37); eq(g.players[0].phantoms.length, 2, '幻灯 = 2 phantoms (2026-12b)');
     eq(g.players[1].grave.length, 4, 'opponent grave untouched'); eq(g.players[0].grave.length, 1, 'copies leave nothing behind');
     const log = g.log.map(function (l) { return l.msg; }).join('\n');
     ok(log.indexOf('黄金の水門のコピー') < log.indexOf('幻影の総攻撃のコピー') && log.indexOf('幻影の総攻撃のコピー') < log.indexOf('幻灯の呪文のコピー'), 'chosen order honored');
@@ -272,13 +279,13 @@
   });
 
   test('回帰: 盗まれた奇跡 / 複写の大魔典 skip every copier spell', async function () {
-    const g = await T.sandbox({ p0: { hand: ['copy_24'], mana: 3 }, p1: { grave: ['copy_24', 'copy_10', 'copy_07', 'copy_22', 'copy_11', 'basic_01'] } });
+    const g = await T.sandbox({ p0: { hand: ['copy_24'], mana: 4 }, p1: { grave: ['copy_24', 'copy_10', 'copy_07', 'copy_22', 'copy_11', 'basic_01'] } });
     await play(g, 0, 'copy_24');
     eq(g.players[1].life, 37, 'only the fireball was copied'); eq(g.players[1].reserves.length, 0, '偽りの約束 not copied');
     eq(g.players[0].hand.length, 0, '大魔典 not copied');
     const g2 = await T.sandbox({ p0: { hand: ['copy_22'], grave: ['copy_10', 'copy_24'], mana: 2 } });
     await play(g2, 0, 'copy_22');
-    eq(g2.players[0].hand.length, 1, 'no copyable spell → only the self-copy'); eq(g2.players[0].hand[0].defId, 'copy_22');
+    eq(g2.players[0].hand.length, 0, 'no copyable spell → nothing (2026-12b: no self-copy)');
   });
 
   test('回帰: copy depth guard stops nested copies at 8', async function () {
@@ -328,19 +335,14 @@
     }
   });
 
-  test('コンボ 大魔典と永劫の書: infinite copies of any spell with 永劫 mana engine', async function () {
-    const g = await T.sandbox({ p0: { crests: ['cycle_21'], hand: ['copy_22', 'accel_16'], grave: ['accel_21'], mana: 2 }, p1: { life: 100 } });
+  test('コンボ 大魔典と永劫の書 (2026-12b): 朧 of 黄金の水門, the 大魔典 goes back on top of the deck', async function () {
+    const g = await T.sandbox({ p0: { crests: ['cycle_21'], hand: ['copy_22'], grave: ['accel_21'], mana: 2, deck: filler(3) }, p1: { life: 100 } });
     await play(g, 0, 'copy_22');
-    ok(byDef(g.players[0].hand, 'accel_21'), 'copied 黄金の水門');
-    ok(byDef(g.players[0].hand, 'copy_22'), '大魔典 returns to hand via 永劫の書 AND a copy was added');
-    eq(g.players[0].hand.filter(function (c) { return c.defId === 'copy_22'; }).length, 2);
-    await play(g, 0, 'accel_21'); // copy: +5, vanishes (copies don't return)
-    eq(g.players[0].mana, 5);
-    // each 大魔典 (2 mana) → +1 水門 copy (+5 mana) → net +3 mana and +1 大魔典 copy: the engine grows without bound
-    for (let i = 0; i < 3; i++) { await play(g, 0, 'copy_22'); await play(g, 0, 'accel_21'); }
-    eq(g.players[0].mana, 5 + 3 * 3);
-    // (a played copy of 大魔典 vanishes while the original returns via 永劫の書; either way one more copy is added)
-    ok(g.players[0].hand.filter(function (c) { return c.defId === 'copy_22'; }).length >= 2, 'the 大魔典 chain never runs dry');
+    const ob = byDef(g.players[0].hand, 'accel_21');
+    ok(ob && ob.oboro, '朧 of 黄金の水門');
+    eq(g.players[0].deck[0].defId, 'copy_22', '大魔典 on top of the deck via 永劫の書');
+    await play(g, 0, 'accel_21'); eq(g.players[0].mana, 5);
+    eq(g.players[0].deck[0].defId, 'accel_21', 'the 朧 水門 goes on top too (its own rule)');
   });
 
   test('コンボ 重ねがけで加速: 鏡の湖 → 魔力奔流 fires twice = ×4; 写し身の儀 same', async function () {
@@ -352,7 +354,7 @@
   });
 
   test('コンボ 敵のコンボを奪う: 盗まれた奇跡 replays a storm of enemy spells on my side', async function () {
-    const g = await T.sandbox({ p0: { hand: ['copy_24'], mana: 3, deck: filler(5) }, p1: { grave: ['basic_01', 'basic_01', 'basic_01', 'accel_06', 'copy_03'], deck: filler(3), life: 40 } });
+    const g = await T.sandbox({ p0: { hand: ['copy_24'], mana: 4, deck: filler(5) }, p1: { grave: ['basic_01', 'basic_01', 'basic_01', 'accel_06', 'copy_03'], deck: filler(3), life: 40 } });
     await play(g, 0, 'copy_24');
     eq(g.players[1].life, 31, '3 fireballs'); eq(g.players[0].hand.length, 1, '火種 drew'); eq(g.players[0].mana, 1);
   });

@@ -45,13 +45,13 @@
     // 2
     {
       id: 'accel_02', name: 'マナ喰いの小妖精', type: 'monster', lineage: 'accel', role: 'fuel', rarity: 'common',
-      cost: 1, atk: 1, hp: 1, text: '1/1。召喚時、マナ+2。破壊時、マナ+2',
+      cost: 1, atk: 1, hp: 2, text: '1/2。召喚時、マナ+2。破壊時、マナ+2', // 2026-12 工房の調整b: 体力1→2
       effects: { onSummon: Fx.gainMana(2), onDeath: Fx.gainMana(2) }
     },
     // 3
     {
       id: 'accel_03', name: '炉番のドワーフ', type: 'monster', lineage: 'accel', role: 'engine', rarity: 'common',
-      cost: 2, atk: 2, hp: 3, text: '2/3。常在：自分の魔法のコスト-1',
+      cost: 2, atk: 3, hp: 3, text: '3/3。常在：自分の魔法のコスト-1', // 2026-12 工房の調整b: 攻撃2→3
       effects: {
         modCost: function (ctx, ev) { return DB.get(ev.card.defId).type === 'spell' ? ev.cost - 1 : ev.cost; }
       }
@@ -59,7 +59,7 @@
     // 4
     {
       id: 'accel_04', name: '魔力を啜る蝙蝠', type: 'monster', lineage: 'accel', role: 'disrupt', rarity: 'common',
-      cost: 2, atk: 1, hp: 2, text: '1/2。常在：相手がカードを使うたび、次の自分のターン開始時のマナ+1',
+      cost: 2, atk: 3, hp: 1, text: '3/1。常在：相手がカードを使うたび、次の自分のターン開始時のマナ+1', // 2026-12 工房の調整b: 1/2→3/1
       tags: ['disrupt'],
       effects: {
         scope: 'any',
@@ -79,7 +79,7 @@
     // 5
     {
       id: 'accel_05', name: '竜の卵', type: 'monster', lineage: 'accel', role: 'fuel', rarity: 'common',
-      cost: 1, atk: 0, hp: 3, text: '0/3。自分のターン開始時、マナ+1。破壊時、手札の竜のコスト-3',
+      cost: 0, atk: 0, hp: 3, text: '0/3。自分のターン開始時、マナ+1。破壊時、手札の竜のコスト-3', // 2026-12 工房の調整b: コスト1→0
       flavor: '中で何かが数を数えている。',
       tags: ['loopPart'],
       effects: {
@@ -113,7 +113,7 @@
     // 8
     {
       id: 'accel_08', name: '燃え尽き', type: 'spell', lineage: 'accel', role: 'fuel', rarity: 'common',
-      cost: 0, text: '手札を1枚捨て、そのカードのコスト分のマナを得る',
+      cost: 0, text: '手札を1枚捨て、そのカードの元のコスト分のマナを得る', // 2026-12 工房の調整b: 文言（元々印刷コストで計算）
       targets: { kind: 'handCard', side: 'ally', count: 1, prompt: '捨てるカードを選ぶ', filter: function (ctx, c) { return !ctx.card || c.uid !== ctx.card.uid; } },
       effects: {
         onPlay: async function (ctx) {
@@ -181,7 +181,7 @@
       id: 'accel_14', name: '火喰い竜', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'rare',
       // 2026-12 工房の調整: 7/7・吸命。召喚時、軽くなったコストの2倍のダメージ
       cost: 7, atk: 7, hp: 7, keywords: ['rush', 'lifesteal'],
-      text: '7/7。速攻・吸命。このターンに得たマナ1につき、このカードのコスト-1。召喚時、軽くなったコストの2倍のダメージを相手に与える',
+      text: '7/7。速攻・吸命。このターンに得たマナ1につき、このカードのコスト-1。召喚時、軽くなったコストの2倍のダメージを相手に与える。その後、支払ったコスト分、相手の次のターンに使えるマナを減らす',
       tags: ['dragon', 'finisher'],
       effects: {
         costMod: function (ctx) { return -ctx.me.manaGainedThisTurn; },
@@ -189,25 +189,30 @@
           if (typeof ctx.card.paidCost !== 'number') return; // 手札から使ったときだけ
           const saved = Math.max(0, 7 - ctx.card.paidCost);
           if (saved > 0) await ctx.damage(ctx.opp, saved * 2);
+          // 2026-12 工房の調整b: 支払ったコスト分、相手の次のターン開始時のマナを減らす
+          if (ctx.card.paidCost > 0) ctx.reduceNextTurnMana(ctx.opp, ctx.card.paidCost);
         }
       }
     },
     // 15
     {
       id: 'accel_15', name: '炎翼の伝令', type: 'monster', lineage: 'accel', role: 'engine', rarity: 'rare',
-      cost: 3, atk: 2, hp: 2, keywords: ['rush'],
-      text: '2/2。速攻。召喚時、手札のモンスター1体をコストを払わずに出す',
+      // 2026-12 工房の調整b: 3/2。出せるのはコスト10以下、出したモンスターはターン終了時に手札に戻る
+      cost: 3, atk: 3, hp: 2, keywords: ['rush'],
+      text: '3/2。速攻。召喚時、手札のコスト10以下のモンスター1体をコストを払わずに出す。ターン終了時、それは手札に戻る',
       effects: {
         onSummon: async function (ctx) {
           if (ctx.me.board.length >= ctx.status(ctx.me, 'maxBoard')) { ctx.log('場がいっぱいで出せない'); return; }
           // 禁忌の竜 (uncastable) can't be put out this way
-          const cands = ctx.me.hand.filter(function (c) { return isMonsterDef(c) && !DB.get(c.defId).uncastable; });
-          if (!cands.length) { ctx.log('手札にモンスターがいない'); return; }
-          const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: 1, filter: function (c, inst) { return isMonsterDef(inst) && !DB.get(inst.defId).uncastable; }, prompt: 'コストを払わずに出すモンスターを選ぶ' });
+          const ok = function (inst) { const d = DB.get(inst.defId); return isMonsterDef(inst) && !d.uncastable && (d.cost === 'X' || d.cost <= 10); };
+          const cands = ctx.me.hand.filter(ok);
+          if (!cands.length) { ctx.log('手札にコスト10以下のモンスターがいない'); return; }
+          const picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: 1, filter: function (c, inst) { return ok(inst); }, prompt: 'コストを払わずに出すモンスターを選ぶ（ターン終了時に手札に戻る）' });
           const m = picked[0];
           if (!m) return;
           ctx.log('伝令が' + ctx.nameOf(m) + 'を呼び出した');
           await ctx.summon(m, ctx.me);
+          if (m.zone === 'board') m.flags.returnToHandAtTurnEnd = ctx.me.idx;
         }
       }
     },
@@ -248,7 +253,8 @@
     // 20
     {
       id: 'accel_20', name: '竜脈の火山', type: 'field', lineage: 'accel', role: 'engine', rarity: 'rare',
-      cost: 2, text: 'お互い、マナを得るたびさらに+1。展開時：マナ+2',
+      // 2026-12 工房の調整b: 文言のみ（ターン開始時に増える分は元から対象外：onManaGained は効果で得たマナだけ）
+      cost: 2, text: 'お互い、マナを得る際に+1（ターン開始時に増える分は除く）。展開時：マナ+2',
       effects: { scope: 'any', onManaGained: Fx.gainMana(1), onPlace: Fx.gainMana(2) }
     },
     // 21
@@ -273,12 +279,12 @@
     // 23
     {
       id: 'accel_23', name: '巡る不死鳥', type: 'monster', lineage: 'accel', role: 'engine', rarity: 'legend',
-      cost: 0, atk: 1, hp: 1, text: '1/1。召喚時、マナ+1。場を離れたとき、手札に戻る',
+      cost: 0, atk: 1, hp: 1, text: '1/1。召喚時、マナ+1。破壊された時、手札に戻る', // 2026-12 工房の調整b: 場を離れたとき→破壊された時
       flavor: '死ぬのにも飽きた鳥。',
       tags: ['loopPart'],
       effects: {
         onSummon: Fx.gainMana(1),
-        onLeave: async function (ctx) { await ctx.returnToHand(ctx.card); }
+        onDeath: async function (ctx) { await ctx.returnToHand(ctx.card); }
       }
     },
     // 24
@@ -286,7 +292,7 @@
       id: 'accel_24', name: '焔帝竜', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: コスト10→12、10/10。この戦闘中に効果で得たマナ5につきコスト-1（ターン開始時のマナは含まない）。
       // 召喚時、このターンに使ったマナの合計（このカードの分も含む）×2ダメージ
-      cost: 12, atk: 10, hp: 10, keywords: ['rush'],
+      cost: 10, atk: 10, hp: 10, keywords: ['rush'], // 2026-12 工房の調整b: コスト12→10
       text: '10/10。速攻。この戦闘中に効果で得たマナ5につき、このカードのコスト-1。召喚時、このターンに使ったマナの合計の2倍のダメージを相手に与える',
       flavor: 'あいつが来た日、あそこの雪が一晩で消えた。',
       tags: ['dragon', 'finisher'],
@@ -298,9 +304,9 @@
     // 25
     {
       id: 'accel_25', name: '天井なき空', type: 'crest', lineage: 'accel', role: 'engine', rarity: 'taboo',
-      cost: 7, text: 'マナがターン終了時に消えなくなる。自分のターン開始時、マナが2倍になる',
+      cost: 7, text: '自分のターン開始時、マナが2倍になる', // 2026-12 工房の調整b: 「マナが消えなくなる」を削除
       flavor: '上を見た者は、二度と下を見なかった。',
-      effects: { grants: [{ key: 'manaPersists', value: true }, { key: 'manaDoubleAtStart', value: true }] }
+      effects: { grants: [{ key: 'manaDoubleAtStart', value: true }] }
     }
   ]);
 

@@ -123,7 +123,7 @@
     await play(g, 0, 'gen_11'); eq(g.players[0].curse, 0); eq(g.players[0].hand.length, 1);
   });
 
-  test('静寂の神殿 limits both to 5 cards and draws on place; ただの草原 overwrites and draws', async function () {
+  test('静寂の神殿 limits both to 5 cards and draws on place; 草原 overwrites and draws', async function () {
     const g = await T.sandbox({ p0: { hand: ['gen_12', 'gen_13'].concat(deck(6, 'tc_spark')), mana: 20, deck: deck(10) } });
     await play(g, 0, 'gen_12');
     eq(g.field.defId, 'gen_12'); eq(g.status(0, 'cardsPerTurnLimit'), 5); eq(g.status(1, 'cardsPerTurnLimit'), 5);
@@ -209,21 +209,22 @@
     eq(g.players[0].curse, 1, 'redirect gone after death');
   });
 
-  test('先読みの賢者 looks at hand + top 5 and exiles one (scripted pick from deck)', async function () {
-    const g = await T.sandbox({ p0: { hand: ['gen_23'], mana: 5, chooser: T.lastChooser }, p1: { hand: ['tc_bolt'], deck: deck(7, 'tc_spark') } });
+  test('先読みの賢者 (2026-12b): 1/4 guard, cost 3; looks at the opponent hand only and exiles one', async function () {
+    const g = await T.sandbox({ p0: { hand: ['gen_23'], mana: 5, chooser: T.lastChooser }, p1: { hand: ['tc_bolt', 'tc_spark'], deck: deck(7, 'tc_spark') } });
     const rec = T.record(g, ['reveal']);
     await play(g, 0, 'gen_23');
-    eq(rec.count('reveal'), 2);
-    eq(g.players[1].exile.length, 1); eq(g.players[1].exile[0].defId, 'tc_spark'); eq(g.players[1].deck.length, 6);
+    eq(g.players[0].mana, 2); ok(g.hasKeyword(g.players[0].board[0], 'guard'));
+    eq(rec.count('reveal'), 1, 'hand only');
+    eq(g.players[1].exile.length, 1); eq(g.players[1].deck.length, 7, 'deck untouched');
     eq(g.players[1].hand.length, 1);
   });
 
-  test('逆転の一手 only playable at life ≤ 10', async function () {
-    const g = await T.sandbox({ p0: { hand: ['gen_24'], mana: 0, life: 11, deck: deck(5) } });
+  test('逆転の一手 (2026-12b): only playable at life ≤ 15; draw 5, mana +5, heal 5', async function () {
+    const g = await T.sandbox({ p0: { hand: ['gen_24'], mana: 0, life: 16, deck: deck(6) } });
     eq(g.getPlayable(0).length, 0);
-    g.players[0].life = 10;
+    g.players[0].life = 15; g.players[0].maxLife = 40;
     eq(g.getPlayable(0).length, 1);
-    await play(g, 0, 'gen_24'); eq(g.players[0].hand.length, 3); eq(g.players[0].mana, 3);
+    await play(g, 0, 'gen_24'); eq(g.players[0].hand.length, 5); eq(g.players[0].mana, 5); eq(g.players[0].life, 20);
   });
 
   test('全反転の大鏡 reflects a finisher onto its caster and heals go to us', async function () {

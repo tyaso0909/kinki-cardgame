@@ -22,15 +22,6 @@
   function isDragonDef(d) { return d.tags.indexOf('dragon') >= 0; }
   // the printed cost as a number (X and ∞ count as 0)
   function printedCost(def) { return typeof def.cost === 'number' && !def.uncastable ? def.cost : 0; }
-  // once-per-turn style counters kept on the card itself
-  function bump(ctx, key, max) {
-    const t = ctx.game.turn;
-    const f = ctx.card.flags;
-    if (f[key + 'Turn'] !== t) { f[key + 'Turn'] = t; f[key] = 0; }
-    if (f[key] >= max) return false;
-    f[key] += 1;
-    return true;
-  }
   function boardRoom(ctx, p) { return Math.max(0, ctx.status(p, 'maxBoard') - p.board.length); }
   const SPARK = 'chain_05'; // 火花
   const SKELETON = 'doom_01'; // 墓場の骸骨兵
@@ -39,11 +30,13 @@
   const DEFS = [
     // ================================================================ 加速
     { id: 'accel_40', name: '深紅のサムライ', type: 'monster', lineage: 'accel', role: 'finisher', rarity: 'rare',
-      cost: 'X', atk: 2, hp: 1, keywords: ['charge'], tags: ['finisher'],
-      text: '2/1。突進。召喚時、相手のモンスター1体か相手にXダメージを与える（Xは払ったコスト）',
+      // 2026-12 工房の調整b: 貫通。召喚時、攻撃力+X
+      cost: 'X', atk: 2, hp: 1, keywords: ['pierce', 'charge'], tags: ['finisher'],
+      text: '2/1。貫通・突進。召喚時、攻撃力を+Xする。相手のモンスター1体か相手にXダメージを与える（Xは払ったコスト）',
       effects: { onSummon: async function (ctx) {
         const x = ctx.choices.x || 0;
-        if (x <= 0) { ctx.log('X=0：ダメージはない'); return; }
+        if (x <= 0) { ctx.log('X=0：何も起きない'); return; }
+        await ctx.buff(ctx.card, { atk: x });
         let t = ctx.opp;
         if (ctx.monstersOf(ctx.opp).length) {
           const picked = await ctx.pick({ kind: 'monster', side: 'enemy', count: 1, optional: true,
@@ -68,17 +61,25 @@
 
     // ================================================================ 循環
     { id: 'cycle_35', name: '循環する水流', type: 'spell', lineage: 'cycle', role: 'fuel', rarity: 'common',
-      cost: 1,
-      text: '手札を好きな枚数捨て、捨てた枚数+1枚カードを引く',
+      // 2026-12 工房の調整b: 作り直し。墓地の5枚を選んで山札に戻しシャッフル → 3枚引いて2枚捨てる。再演（0）
+      cost: 1, reprise: 0,
+      text: '墓地のカードを5枚デッキに戻す。その後3枚ドローして手札を2枚捨てる。再演（0）',
       effects: { onPlay: async function (ctx) {
+        const grave = ctx.me.grave.filter(function (c) { return c !== ctx.card; });
+        if (grave.length) {
+          const n = Math.min(5, grave.length);
+          let picked = await ctx.pick({ kind: 'graveCard', side: 'ally', count: n, filter: function (c2, c) { return grave.indexOf(c) >= 0; }, prompt: '山札に戻す墓地のカードを' + n + '枚選ぶ' });
+          if (picked.length < n) picked = picked.concat(grave.filter(function (c) { return picked.indexOf(c) < 0; }).slice(0, n - picked.length));
+          ctx.graveCardsIntoDeck(picked, ctx.me);
+        } else ctx.log('墓地にカードがない');
+        await ctx.draw(3);
         const hand = ctx.me.hand.filter(function (c) { return c !== ctx.card; });
-        let picked = [];
-        if (hand.length) {
-          picked = await ctx.pick({ kind: 'handCard', side: 'ally', count: hand.length, upTo: true,
-            filter: function (c2, c) { return hand.indexOf(c) >= 0; }, prompt: '捨てるカードを選ぶ（捨てた枚数+1枚引く）' });
-          if (picked.length) await ctx.discard(picked);
+        const k = Math.min(2, hand.length);
+        if (k > 0) {
+          let dis = await ctx.pick({ kind: 'handCard', side: 'ally', count: k, filter: function (c2, c) { return hand.indexOf(c) >= 0; }, aiHint: 'lose', prompt: '捨てる手札を' + k + '枚選ぶ' });
+          if (dis.length < k) dis = dis.concat(hand.filter(function (c) { return dis.indexOf(c) < 0; }).slice(0, k - dis.length));
+          await ctx.discard(dis);
         }
-        await ctx.draw(picked.length + 1);
       } } },
     { id: 'cycle_36', name: '波間の選別', type: 'spell', lineage: 'cycle', role: 'fuel', rarity: 'common',
       cost: 1,
@@ -113,14 +114,15 @@
         }
       } } },
     { id: 'cycle_38', name: '沈没船の亡霊', type: 'monster', lineage: 'cycle', role: 'fuel', rarity: 'common',
-      cost: 3, atk: 2, hp: 3,
-      text: '2/3。このカードが墓地に送られた時、カードを1枚引く',
+      cost: 2, atk: 2, hp: 3, keywords: ['charge'], // 2026-12 工房の調整b: コスト3→2、突進
+      text: '2/3。突進。このカードが墓地に送られた時、カードを1枚引く',
       effects: { onSelfToGrave: function (ctx) { return ctx.draw(1, ctx.owner); } } },
     { id: 'cycle_39', name: '深海の語り部', type: 'monster', lineage: 'cycle', role: 'disrupt', rarity: 'rare',
-      cost: 3, atk: 2, hp: 4,
+      cost: 3, atk: 2, hp: 4, keywords: ['ward'],
       // 2026-12 工房の調整: 1→2ダメージ
       // 2026-12 除去の調整（工房）: 1ターン5回の上限をなくす
-      text: '2/4。常在：自分がカードを引くたび、相手のモンスター1体（ランダム）に2ダメージを与える',
+      // 2026-12 工房の調整b: 加護
+      text: '2/4。加護。常在：自分がカードを引くたび、ランダムな相手のモンスター1体に2ダメージを与える',
       effects: { onDraw: async function (ctx) {
         const g = ctx.game;
         const list = ctx.monstersOf(ctx.opp).filter(function (m) { return !g.isWardedFrom(m, ctx.me.idx); });
@@ -166,21 +168,23 @@
 
     // ================================================================ 複製
     { id: 'copy_36', name: '影送り', type: 'spell', lineage: 'copy', role: 'fuel', rarity: 'common',
-      cost: 0,
-      text: '自分の幻影を2体消し、カードを3枚引く',
+      // 2026-12 工房の調整b: コスト0→1、消す幻影2体→1体、再演（0）
+      cost: 1, reprise: 0,
+      text: '自分の幻影を1体消し、カードを3枚引く。再演（0）',
       effects: {
-        canPlay: function (ctx) { return ctx.me.phantoms.length >= 2; },
+        canPlay: function (ctx) { return ctx.me.phantoms.length >= 1; },
         onPlay: async function (ctx) {
-          if (ctx.me.phantoms.length < 2) { ctx.log('消せる幻影が足りない'); return; }
-          const picked = await ctx.pick({ kind: 'phantom', side: 'ally', count: 2, aiHint: 'lose', prompt: '消す幻影を2体選ぶ' });
-          const list = picked.length >= 2 ? picked.slice(0, 2) : ctx.me.phantoms.slice(0, 2);
+          if (ctx.me.phantoms.length < 1) { ctx.log('消せる幻影がない'); return; }
+          const picked = await ctx.pick({ kind: 'phantom', side: 'ally', count: 1, aiHint: 'lose', prompt: '消す幻影を1体選ぶ' });
+          const list = picked.length >= 1 ? picked.slice(0, 1) : ctx.me.phantoms.slice(0, 1);
           for (let i = 0; i < list.length; i++) await ctx.consumePhantom(list[i]);
           await ctx.draw(3);
         }
       } },
     { id: 'copy_37', name: '破壊錬金術', type: 'spell', lineage: 'copy', role: 'disrupt', rarity: 'common',
       cost: 2, targets: Fx.T.enemyMonster, // 2026-12 除去の調整（工房）: コスト1→2
-      text: '相手のモンスター1体を破壊し、そのモンスターの幻影を自分の場に出す（強化もそのまま写す）',
+      text: '相手のモンスター1体を破壊し、そのモンスターの幻影を自分の場に出す', // 2026-12 工房の調整b: 文言（強化はこれまで通り写す）
+      flavor: '錬金は破壊を伴う',
       effects: { onPlay: async function (ctx) {
         const t = ctx.targets[0];
         if (!t || t.uid === undefined || !ctx.game.isInPlay(t)) return;
@@ -195,8 +199,8 @@
         ctx.log(ctx.me.name + 'の幻影は、このターン速攻を持つ');
       } } },
     { id: 'copy_39', name: '骨の操り人形', type: 'monster', lineage: 'copy', role: 'fuel', rarity: 'common',
-      cost: 2, atk: 1, hp: 1, tags: ['phantomMaker'],
-      text: '1/1。このカードが墓地に送られた時、このカードの幻影を2体出す',
+      cost: 2, atk: 1, hp: 1, keywords: ['rush'], tags: ['phantomMaker'], // 2026-12 工房の調整b: 速攻
+      text: '1/1。速攻。このカードが墓地に送られた時、このカードの幻影を2体出す',
       effects: { onSelfToGrave: function (ctx) { return ctx.createPhantom(ctx.card, ctx.owner, { count: 2 }); } } },
     { id: 'copy_40', name: '鏡砕き', type: 'spell', lineage: 'copy', role: 'disrupt', rarity: 'common',
       cost: 2,
@@ -214,14 +218,15 @@
       } },
     { id: 'copy_41', name: '霧散の書', type: 'crest', lineage: 'copy', role: 'engine', rarity: 'rare',
       cost: 2,
-      text: '自分の幻影が消えるたび、カードを1枚引く（1ターンに2回まで）',
+      // 2026-12 工房の調整b: 「1ターンに2回まで」→「自分のターン中だけ（回数制限なし）」
+      text: '自分のターン中に、自分の幻影が消えるたび、カードを1枚引く',
       effects: { onPhantomVanished: async function (ctx) {
-        if (!bump(ctx, 'mist', 2)) return;
+        if (ctx.game.active !== ctx.card.owner) return;
         await ctx.draw(1, ctx.card.owner);
       } } },
     { id: 'copy_42', name: '鏡の魔術師', type: 'monster', lineage: 'copy', role: 'engine', rarity: 'rare',
-      cost: 3, atk: 3, hp: 3, keywords: ['ward'],
-      text: '3/3。加護。常在：自分の幻影が消えるたび、自分の場の幻影でないモンスター1体（ランダム）に+1/+1',
+      cost: 2, atk: 2, hp: 2, keywords: ['ward'], // 2026-12 工房の調整b: コスト3→2、3/3→2/2
+      text: '2/2。加護。常在：自分の幻影が消えるたび、自分の場の幻影でないランダムなモンスター1体に+1/+1',
       effects: { onPhantomVanished: async function (ctx) {
         const list = ctx.game.players[ctx.card.owner].board.slice();
         if (!list.length) return;
@@ -230,10 +235,11 @@
         ctx.log(ctx.nameOf(m) + 'に+1/+1');
       } } },
     { id: 'copy_43', name: '霧纏いの竜騎', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'rare',
-      cost: 4, atk: 3, hp: 3, keywords: ['rush'], tags: ['dragon', 'phantomMaker', 'finisher'],
-      text: '3/3。速攻。召喚時、このカードの幻影を1体出す。常在：自分の幻影が出るたび、相手に1ダメージを与える',
+      // 2026-12 工房の調整b: 攻撃3→4、幻影が出るたびのダメージ1→2
+      cost: 4, atk: 4, hp: 3, keywords: ['rush'], tags: ['dragon', 'phantomMaker', 'finisher'],
+      text: '4/3。速攻。召喚時、このカードの幻影を1体出す。常在：自分の幻影が出るたび、相手に2ダメージを与える',
       flavor: '霧の向こうにも、同じ槍の穂先が光る。',
-      effects: { onSummon: Fx.phantomOfSelf(1), onPhantomCreated: Fx.dmgOpp(1) } },
+      effects: { onSummon: Fx.phantomOfSelf(1), onPhantomCreated: Fx.dmgOpp(2) } },
     { id: 'copy_44', name: '幻影喰らい', type: 'monster', lineage: 'copy', role: 'finisher', rarity: 'rare',
       cost: 4, atk: 3, hp: 3, tags: ['finisher'],
       text: '3/3。召喚時、自分の幻影を好きな数消す。消した1体につき+2/+2',
@@ -252,8 +258,8 @@
       text: '「火花」の朧を2枚手札に加える',
       effects: { onPlay: async function (ctx) { await ctx.createOboro(SPARK, ctx.me, 'hand'); await ctx.createOboro(SPARK, ctx.me, 'hand'); } } },
     { id: 'chain_37', name: '雷鳴の残響', type: 'monster', lineage: 'chain', role: 'fuel', rarity: 'common',
-      cost: 1, atk: 1, hp: 1,
-      text: '1/1。このカードが墓地に送られた時、連鎖数+2し、相手に1ダメージを与える',
+      cost: 1, atk: 2, hp: 1, // 2026-12 工房の調整b: 攻撃1→2
+      text: '2/1。このカードが墓地に送られた時、連鎖数+2し、相手に1ダメージを与える',
       effects: { onSelfToGrave: async function (ctx) { await ctx.addChain(2, ctx.owner); await ctx.damage(ctx.opp, 1); } } },
     { id: 'chain_38', name: '火花散らし', type: 'crest', lineage: 'chain', role: 'engine', rarity: 'common',
       cost: 1, related: [SPARK],
@@ -261,7 +267,7 @@
       effects: { onTurnStart: function (ctx) { return ctx.createOboro(SPARK, ctx.card.owner, 'hand'); } } },
     { id: 'chain_39', name: '帯電する結界像', type: 'monster', lineage: 'chain', role: 'disrupt', rarity: 'rare',
       cost: 3, atk: 1, hp: 4, keywords: ['guard'],
-      text: '1/4。守護。自分のターン終了時、次の自分のターンが始まるまで体力+連鎖数',
+      text: '1/4。守護。常在：自分のターン終了時、次の自分のターンが始まるまで体力+連鎖数', // 2026-12 工房の調整b: 文言
       effects: { onTurnEnd: async function (ctx) {
         if (!ctx.game.isInPlay(ctx.card)) return;
         const owner = ctx.game.players[ctx.card.owner];
@@ -272,8 +278,8 @@
         ctx.log(ctx.nameOf(ctx.card) + 'の体力+' + n + '（次の自分のターンまで）');
       } } },
     { id: 'chain_40', name: 'ライジン', type: 'monster', lineage: 'chain', role: 'finisher', rarity: 'legend',
-      cost: 5, atk: 4, hp: 4, keywords: ['rush'], tags: ['finisher'],
-      text: '4/4。速攻。常在：自分のターン終了時、連鎖数は0ではなく半分（切り捨て）になり、次のターンに持ち越す',
+      cost: 5, atk: 4, hp: 4, keywords: ['rush', 'accumulate'], tags: ['finisher'], // 2026-12 工房の調整b: 蓄積
+      text: '4/4。速攻・蓄積。常在：自分のターン終了時、連鎖数は0ではなく半分（切り捨て）になり、次のターンに持ち越す',
       flavor: '鳴り終えた太鼓も、まだ震えている。',
       effects: { grants: [{ key: 'chainHalfCarry', value: true }] } },
     { id: 'chain_41', name: '雷を纏う一角獣', type: 'monster', lineage: 'chain', role: 'disrupt', rarity: 'common',
@@ -306,30 +312,33 @@
       } } },
     { id: 'time_38', name: '時をかける女戦士', type: 'monster', lineage: 'time', role: 'finisher', rarity: 'rare',
       cost: 3, atk: 3, hp: 1, keywords: ['rush'], tags: ['finisher'],
-      text: '3/1。速攻。自分のターン終了時、このカードを除外する。次の自分のターン開始時、このカードの朧を場に出す',
+      // 2026-12 工房の調整b: 戻ってくるのは朧ではなく、除外したこのカード自身
+      text: '3/1。速攻。自分のターン終了時、このカードを除外する。次の自分のターン開始時、このカードを場に戻す',
       effects: { onTurnEnd: async function (ctx) {
         const c = ctx.card;
         if (c.isPhantom || !ctx.game.isInPlay(c)) return;
         const owner = ctx.game.players[c.owner];
         await ctx.exile(c);
-        (owner.flags.returnAtTurnStart = owner.flags.returnAtTurnStart || []).push(c.defId);
+        if (c.zone === 'exile') (owner.flags.returnSelfAtTurnStart = owner.flags.returnSelfAtTurnStart || []).push(c.uid);
         ctx.log(ctx.nameOf(c) + 'は時の向こうへ消えた（次の' + owner.name + 'のターンに戻る）');
       } } },
     { id: 'time_39', name: '遅れて届く遺言', type: 'monster', lineage: 'time', role: 'engine', rarity: 'rare',
-      cost: 3, atk: 3, hp: 3,
-      text: '3/3。このカードが墓地に送られた時、このカードを時限2で時限ゾーンに置く（時限が切れると場に出る）',
+      cost: 3, atk: 4, hp: 1, // 2026-12 工房の調整b: 3/3→4/1
+      text: '4/1。このカードが墓地に送られた時、このカードを時限2で時限ゾーンに置く（時限が切れると場に出る）',
       effects: { onSelfToGrave: function (ctx) { return ctx.addTimed(ctx.card, ctx.owner, 2); } } },
-    { id: 'time_40', name: '時告げの鐘撞き', type: 'monster', lineage: 'time', role: 'finisher', rarity: 'rare',
-      cost: 3, atk: 2, hp: 4, tags: ['finisher'],
-      text: '2/4。常在：自分の時限カードが発動するたび、相手に2ダメージを与える',
+    // 2026-12 工房の調整b: モンスター（2/4）→紋章
+    { id: 'time_40', name: '時告げの鐘撞き', type: 'crest', lineage: 'time', role: 'finisher', rarity: 'rare',
+      cost: 3, tags: ['finisher'],
+      text: '常在：自分の時限カードが発動するたび、相手に2ダメージを与える',
       effects: { onTimedFired: async function (ctx, ev) {
         const n = (ev && ev.times) || 1;
         for (let i = 0; i < n && ctx.game.winner === null; i++) await ctx.damage(ctx.opp, 2);
       } } },
     { id: 'time_41', name: '時戻しの機械人形', type: 'monster', lineage: 'time', role: 'fuel', rarity: 'rare',
+      // 2026-12 工房の調整b: 「召喚時、マナ+4」→「破壊された時、このカードを手札に戻す」
       cost: 4, atk: 3, hp: 3, keywords: ['guard'],
-      text: '3/3。守護。召喚時、マナ+4',
-      effects: { onSummon: Fx.gainMana(4) } },
+      text: '3/3。守護。破壊された時、このカードを手札に戻す',
+      effects: { onDeath: async function (ctx) { await ctx.returnToHand(ctx.card); } } },
     { id: 'time_42', name: '年老いた大魔導士', type: 'monster', lineage: 'time', role: 'finisher', rarity: 'legend',
       // 2026-12 工房の調整: 5/7、時限のダメージ5→10、2回発動をやめ「時限が発動するたび相手のモンスター1体（ランダム）に5ダメージ」に
       cost: 7, atk: 5, hp: 7, tags: ['finisher'],
@@ -374,8 +383,8 @@
         }
       } } },
     { id: 'doom_40', name: '骸を喰らう大蛇', type: 'monster', lineage: 'doom', role: 'engine', rarity: 'rare',
-      cost: 5, atk: 3, hp: 5,
-      text: '3/5。常在：カードが墓地に送られるたび（どちらのプレイヤーのカードでも）、+1/+1（ずっと残る）',
+      cost: 5, atk: 3, hp: 5, keywords: ['lifesteal'], // 2026-12 工房の調整b: 吸命
+      text: '3/5。吸命。常在：カードが墓地に送られるたび（どちらのプレイヤーのカードでも）、+1/+1（ずっと残る）',
       effects: { scope: 'any', onCardToGrave: async function (ctx) {
         if (ctx.game.isInPlay(ctx.card)) await ctx.buff(ctx.card, { atk: 1, hp: 1 });
       } } },

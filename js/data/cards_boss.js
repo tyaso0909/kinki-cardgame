@@ -39,7 +39,7 @@
     } } });
 
   aux({ id: 'boss1_05', name: 'からくり人形', type: 'monster', lineage: 'accel', role: 'fuel', cost: 2, atk: 2, hp: 2,
-    text: '2/2。破壊時、マナ+1（祭壇で壊すための部品）',
+    text: '2/2。破壊時、マナ+1', // 祭壇で壊すための部品（2026-12 工房の調整b: 注記は本文から外した）
     effects: { onDeath: Fx.gainMana(1) } });
 
   // =====================================================================
@@ -52,8 +52,8 @@
       onDeath: async function (ctx) { await ctx.setChain(0, ctx.owner); ctx.log('指揮者を失い、嵐は止んだ'); }
     } });
 
-  trump({ id: 'boss2_02', name: '終曲・万雷', type: 'spell', lineage: 'chain', role: 'finisher', cost: 3, tags: ['finisher'],
-    text: '連鎖数×3ダメージを与える。連鎖数が20以上なら、さらに相手の場のモンスターをすべて破壊する',
+  trump({ id: 'boss2_02', name: '終曲・万雷', type: 'spell', lineage: 'chain', role: 'finisher', cost: 10, keywords: ['accumulate'], tags: ['finisher'], // 2026-12 工房の調整b: コスト3→10・蓄積
+    text: '蓄積。連鎖数×3ダメージを与える。連鎖数が20以上なら、さらに相手の場のモンスターをすべて破壊する',
     effects: { onPlay: async function (ctx) {
       const chain = ctx.chainOf(ctx.owner);
       await ctx.damage(ctx.opp, chain * 3);
@@ -90,12 +90,10 @@
     } });
 
   trump({ id: 'boss3_02', name: '奪われた砂時計', type: 'spell', lineage: 'time', role: 'engine', cost: 4, tags: ['extraTurn', 'hourglass'],
-    text: '追加ターンを得る。相手が次のターン開始時に引くカードは0枚になる。使ったあと除外される',
+    text: '追加ターンを得る。使ったあと除外される', // 2026-12 工房の調整b: 「相手の次のドローは0枚」をなくした
     // 2026-11-21: exiled after use, so 時盗みの魔女 / 過去からの来訪者 can no longer bring it back for another extra turn
     effects: { exileAfterUse: true, onPlay: async function (ctx) {
       await ctx.extraTurn(ctx.me);
-      ctx.opp.flags.nextDrawCount = 0;
-      ctx.log(ctx.opp.name + 'の次のドローは盗まれた');
     } } });
 
   trump({ id: 'boss3_03', name: '刻限の処刑', type: 'spell', lineage: 'time', role: 'finisher', cost: 2, tags: ['finisher'],
@@ -116,12 +114,17 @@
     } } });
 
   aux({ id: 'boss3_06', name: '影の掏摸', type: 'monster', lineage: 'time', role: 'disrupt', cost: 1, atk: 1, hp: 1, tags: ['disrupt'],
-    text: '1/1。召喚時、相手の手札をランダムに1枚見る。それが魔法なら、この戦闘中そのコスト+2',
+    // 2026-12 工房の調整b: 手札をすべて見て、魔法1枚を選び、次の相手のターン終了時までコスト+2
+    text: '1/1。召喚時、相手の手札を見る。その後相手の手札の魔法カード1枚を次の相手のターン終了時までコスト+2する',
     effects: { onSummon: async function (ctx) {
       if (!ctx.opp.hand.length) return;
-      const c = ctx.rng.pick(ctx.opp.hand);
-      U.reveal(ctx, [c], ctx.opp.idx, 'hand');
-      if (DB.get(c.defId).type === 'spell') { c.costMod = (c.costMod || 0) + 2; ctx.log(DB.get(c.defId).name + 'のコストは+2された'); }
+      U.reveal(ctx, ctx.opp.hand.slice(), ctx.opp.idx, 'hand');
+      const spells = ctx.opp.hand.filter(function (c) { return DB.get(c.defId).type === 'spell'; });
+      if (!spells.length) { ctx.log('相手の手札に魔法がない'); return; }
+      const picked = await ctx.pick({ kind: 'handCard', side: 'enemy', count: 1, filter: function (c2, c) { return spells.indexOf(c) >= 0; }, prompt: 'コストを+2する魔法を選ぶ' });
+      const c = picked[0] || spells[0];
+      c.flags.tempCostUp = { amount: 2, until: ctx.opp.idx, setTurn: ctx.game.turn };
+      ctx.log(DB.get(c.defId).name + 'のコストは次の' + ctx.opp.name + 'のターン終了時まで+2された');
     } } });
 
   // =====================================================================
@@ -222,9 +225,11 @@
   // もう一人の挑戦者：相手の場で最も攻撃力の高いモンスターの「コピー」を速攻付きで場に出し、このカード自身は墓地へ。
   // コピーは元のカードの効果（召喚時含む）をそのまま持つ。相手の場にモンスターがいなければ 1/1 速攻のまま。
   trump({ id: 'boss5_04', name: 'もう一人の挑戦者', type: 'monster', lineage: 'copy', role: 'finisher', cost: 6, atk: 1, hp: 1, keywords: ['rush'], tags: ['finisher'],
-    text: '速攻。召喚時、相手の場で一番攻撃力が高いモンスターと同じ攻撃力・体力・効果を持つ',
+    // 2026-12 工房の調整b: 破壊された時、その攻撃力の分だけ持ち主（鏡の主）がダメージを受ける（エンジン: flags.ownerDamageOnDeath）
+    text: '速攻。召喚時、相手の場で一番攻撃力が高いモンスターと同じ攻撃力・体力・効果を持つ。破壊された時、このカードの攻撃力分プレイヤー自身はダメージを受ける',
     effects: { onSummon: async function (ctx) {
       const g = ctx.game;
+      ctx.card.flags.ownerDamageOnDeath = true;
       // 2026-11-22: 相手の場の「もう一人の挑戦者」を映したコピーは、もう映さない（互いに映し合う無限ループ防止）
       if (ctx.card.flags && ctx.card.flags.challengerMirrored) return;
       const list = ctx.monstersOf(ctx.opp);
@@ -236,6 +241,7 @@
       copy.atk = g.atkOf(best); copy.hp = g.maxHpOf(best); copy.maxHp = copy.hp;
       copy.keywords = best.keywords.slice(); if (copy.keywords.indexOf('rush') < 0) copy.keywords.push('rush');
       if (best.defId === self.defId) { copy.flags = copy.flags || {}; copy.flags.challengerMirrored = true; }
+      copy.flags.ownerDamageOnDeath = true;
       ctx.log('もう一人の挑戦者は' + ctx.nameOf(best) + 'の姿になった');
       g.removeFromZone(self); self.zone = 'limbo';
       await ctx.toGrave(self, { reason: 'transformed' });
@@ -259,7 +265,7 @@
     effects: { onPlay: async function (ctx) { ctx.shuffleHandIntoDeck(ctx.opp); ctx.log(ctx.opp.name + 'の手札は山札に戻された'); await ctx.draw(3, ctx.opp); } } });
 
   trump({ id: 'elite3_01', name: '二つ首の咆哮', type: 'spell', lineage: 'chain', role: 'finisher', cost: 3, tags: ['finisher'],
-    text: '連鎖数×2ダメージを2回与える',
+    text: '相手に連鎖数×2ダメージを2回与える', // 2026-12 工房の調整b: 文言
     effects: { onPlay: Fx.times(2, Fx.dmgOpp(function (ctx) { return ctx.chainOf(ctx.owner) * 2; })) } });
 
   trump({ id: 'elite4_01', name: '呪いの人形箱', type: 'crest', lineage: 'doom', role: 'engine', cost: 3,
@@ -269,22 +275,28 @@
   // 緊急停止：SPEC では予約魔法だが、「相手の次のターンを丸ごとスキップ」は使用時に skipTurn を予約する形で実装する
   // （予約魔法として相手ターン開始時に発動すると、そのターンは既に始まっているため）。反魔の護符は SPEC どおり有効。
   trump({ id: 'elite5_01', name: '緊急停止', type: 'spell', lineage: 'time', role: 'disrupt', cost: 5, tags: ['disrupt', 'reserveLike'],
-    text: '相手の次のターンを丸ごとスキップする（戦闘中1回のみ）',
+    // 2026-12 工房の調整b: 「次のターンを丸ごとスキップ」→「次のターン開始時にマナが回復しない」
+    text: '相手の次のターン開始時にマナは回復しない（戦闘中1回のみ）',
     effects: {
       canPlay: function (ctx) { return !ctx.owner.flags.emergencyStopUsed; },
       onPlay: async function (ctx) {
         ctx.owner.flags.emergencyStopUsed = true;
         if (ctx.status(ctx.opp, 'immuneReserve')) { ctx.log(ctx.opp.name + 'は予約魔法の効果を受けない'); return; }
-        ctx.skipTurn(ctx.opp);
+        ctx.opp.flags.noManaRefillNext = true;
+        ctx.log(ctx.opp.name + 'の次のターン、マナは回復しない');
       }
     } });
 
   trump({ id: 'elite6_01', name: '千の仮面', type: 'spell', lineage: 'copy', role: 'finisher', cost: 4, tags: ['phantomMaker'],
-    text: '自分の場のモンスター1体につき幻影を2体出す。このターン、幻影も召喚時効果を発動する',
+    // 2026-12 工房の調整b: 選んだ1体の幻影を「自分の場のモンスター1体につき2体」出す
+    text: '自分のモンスター1体の幻影を、自分の場のモンスター1体につき2体出す。このターン、幻影も召喚時効果を発動する',
     effects: { onPlay: async function (ctx) {
       ctx.setStatus(ctx.me, 'phantomSummonEffects', true, { untilEndOfTurnOf: 'thisTurn' });
-      const list = ctx.me.board.slice();
-      for (let i = 0; i < list.length; i++) await ctx.createPhantom(list[i], ctx.me, { count: 2, triggerSummon: true });
+      const n = ctx.me.board.length * 2;
+      if (!n) { ctx.log('自分の場にモンスターがいない'); return; }
+      const picked = await ctx.pick({ kind: 'boardMonster', side: 'ally', count: 1, prompt: '幻影を出すモンスターを選ぶ' });
+      const m = picked[0] || ctx.me.board[0];
+      await ctx.createPhantom(m, ctx.me, { count: n, triggerSummon: true });
     } } });
 
   // ---- 竜のエリート（2026-11）: 竜笛の巫女 / 鏡鱗の竜騎士 / 古竜の墓守 -----------------------------

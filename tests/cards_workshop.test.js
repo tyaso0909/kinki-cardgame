@@ -133,15 +133,18 @@
   });
 
   // ---------------------------------------------------------------- copy
-  test('影送り needs 2 phantoms; consumed phantoms fire 霧散の書 (2/turn) and 鏡の魔術師', async function () {
-    const g = await T.sandbox({ p0: { hand: ['copy_36', 'copy_36'], crests: ['copy_41'], board: ['copy_42'], phantoms: ['tx_vanilla', 'tx_vanilla', 'tx_vanilla'], deck: filler(12) }, p1: { deck: filler(5) } });
+  test('影送り (2026-12b): cost 1, needs 1 phantom, 再演（0）; consumed phantoms fire 霧散の書 (my turn, no cap) and 鏡の魔術師', async function () {
+    const g = await T.sandbox({ p0: { hand: ['copy_36', 'copy_36'], crests: ['copy_41'], board: ['copy_42'], phantoms: ['tx_vanilla', 'tx_vanilla'], mana: 5, deck: filler(12) }, p1: { deck: filler(5) } });
     const h0 = g.players[0].hand.length;
     await play(g, 0, 'copy_36');
-    eq(g.players[0].phantoms.length, 1);
-    eq(g.players[0].hand.length, h0 - 1 + 3 + 2, '3 + 霧散の書 2');
-    eq(g.atkOf(mon(g, 0, 'copy_42')), 5, '鏡の魔術師 +1/+1 twice');
-    const second = byDef(g.players[0].hand, 'copy_36');
-    eq(g.canPlayCard(0, second).reason, 'canPlay', 'only 1 phantom left');
+    eq(g.players[0].phantoms.length, 1); eq(g.players[0].mana, 4);
+    eq(g.players[0].hand.length, h0 - 1 + 3 + 1, '3 + 霧散の書 1');
+    eq(g.atkOf(mon(g, 0, 'copy_42')), 3, '鏡の魔術師 (2/2) +1/+1');
+    await play(g, 0, 'copy_36');
+    eq(g.players[0].phantoms.length, 0);
+    const again = byDef(g.players[0].grave, 'copy_36');
+    eq(g.canPlayCard(0, again).reason, 'canPlay', 'no phantom left (再演 needs one too)');
+    eq(DB.get('copy_36').reprise, 0);
   });
 
   test('phantoms vanishing at the end of the opponent turn count as 消える', async function () {
@@ -150,9 +153,13 @@
     const h0 = g.players[0].hand.length;
     await g.endTurn(0); // my phantoms stay through the opponent's turn
     eq(g.players[0].phantoms.length, 3);
-    await g.endTurn(1); // …and vanish at its end: 霧散の書 draws 2 (cap), then my turn draws 1
+    await g.endTurn(1); // …and vanish at its end: 2026-12b 霧散の書 only draws during my own turn
     eq(g.players[0].phantoms.length, 0);
-    eq(g.players[0].hand.length, h0 + 2 + 1);
+    eq(g.players[0].hand.length, h0 + 1, 'only my turn draw');
+    await g.makeCtx(0, null).createPhantom('tx_vanilla', 0, { count: 2 });
+    await g.makeCtx(0, null).consumePhantom(g.players[0].phantoms[0]);
+    await g.makeCtx(0, null).consumePhantom(g.players[0].phantoms[0]);
+    eq(g.players[0].hand.length, h0 + 1 + 2, 'during my turn: one per phantom, no cap');
   });
 
   test('破壊錬金術 (copy then destroy) / 鏡砕き (phantom atk to all enemies) / 進軍する幻 (phantoms rush this turn)', async function () {
@@ -176,11 +183,11 @@
   test('骨の操り人形 (2 phantoms on grave) / 霧纏いの竜騎 (1 per phantom) / 幻影喰らい (+2/+2 each)', async function () {
     const g = await T.sandbox({ p0: { hand: ['copy_39', 'copy_43', 'copy_44'], mana: 20 }, p1: { deck: filler(5) } });
     await play(g, 0, 'copy_43');
-    // 竜騎 makes its own phantom: the card and its phantom both ping
-    eq(g.players[1].life, 38);
+    // 竜騎 makes its own phantom: the card and its phantom both ping (2026-12b: 2 each)
+    eq(g.players[1].life, 36);
     await g.makeCtx(0, null).discard([byDef(g.players[0].hand, 'copy_39')]);
     eq(g.players[0].phantoms.length, 3);
-    eq(g.players[1].life, 38 - 2 * 2, '2 more phantoms × (竜騎 + its phantom)');
+    eq(g.players[1].life, 36 - 2 * 2 * 2, '2 more phantoms × (竜騎 + its phantom) × 2');
     await play(g, 0, 'copy_44');
     eq(g.players[0].phantoms.length, 0);
     eq(g.atkOf(mon(g, 0, 'copy_44')), 3 + 6);
@@ -227,14 +234,16 @@
     eq(g.players[1].board.length, 0, 'contract destroyed the monster');
   });
 
-  test('時をかける女戦士: exiled at my turn end, its 朧 returns with rush at my next turn start', async function () {
+  test('時をかける女戦士 (2026-12b): exiled at my turn end, the card itself returns with rush at my next turn start', async function () {
     const g = await T.sandbox({ p0: { hand: ['time_38'], mana: 3, deck: filler(5) }, p1: { deck: filler(5) } });
     await play(g, 0, 'time_38');
+    const uid = mon(g, 0, 'time_38').uid;
     await g.endTurn(0);
     ok(byDef(g.players[0].exile, 'time_38'), 'exiled'); eq(g.players[0].board.length, 0);
     await g.endTurn(1);
     const w = mon(g, 0, 'time_38');
-    ok(w && w.oboro, '朧 is back'); ok(g.canAttackWith(0, w), 'rush');
+    ok(w && !w.oboro && w.uid === uid, 'the same card is back'); ok(g.canAttackWith(0, w), 'rush');
+    eq(g.players[0].exile.length, 0);
     await g.endTurn(0); await g.endTurn(1);
     ok(mon(g, 0, 'time_38'), 'keeps coming back');
   });
@@ -253,7 +262,7 @@
   });
 
   test('年老いた大魔導士 (2026-12): 10 per turn, re-placed once per firing; 5 to a random enemy monster per firing; 時告げの鐘撞き counts every firing', async function () {
-    const g = await T.sandbox({ p0: { hand: ['time_42'], board: ['time_40'], mana: 7, deck: filler(10) }, p1: { life: 200, board: [{ id: 'tx_big', hp: 20 }], deck: filler(10) } });
+    const g = await T.sandbox({ p0: { hand: ['time_42'], crests: ['time_40'], mana: 7, deck: filler(10) }, p1: { life: 200, board: [{ id: 'tx_big', hp: 20 }], deck: filler(10) } }); // 2026-12b: 鐘撞きは紋章
     await play(g, 0, 'time_42');
     eq(countDef(g.players[0].timed, 'time_tok01'), 1);
     await g.endTurn(0); await g.endTurn(1);
@@ -266,10 +275,12 @@
     ok(!g.players[0].grave.some(function (c) { return c.defId === 'time_tok01'; }), 'the timed spell never goes to the grave');
   });
 
-  test('時戻しの機械人形: mana +4', async function () {
+  test('時戻しの機械人形 (2026-12b): no mana on summon; back to my hand when destroyed', async function () {
     const g = await T.sandbox({ p0: { hand: ['time_41'], mana: 4 }, p1: { deck: filler(5) } });
     await play(g, 0, 'time_41');
-    eq(g.players[0].mana, 4);
+    eq(g.players[0].mana, 0);
+    await g.makeCtx(1, null).destroy(mon(g, 0, 'time_41'));
+    ok(byDef(g.players[0].hand, 'time_41'), 'back in hand'); eq(g.players[0].grave.length, 0);
   });
 
   // ---------------------------------------------------------------- doom
@@ -303,11 +314,11 @@
   });
 
   test('魂の狂宴: revive up to the free slots, with summon effects', async function () {
-    const g = await T.sandbox({ p0: { hand: ['doom_41'], board: ['tx_vanilla', 'tx_vanilla'], grave: ['time_41', 'tx_big', 'tx_vanilla', 'tx_vanilla'], mana: 6, deck: filler(5),
+    const g = await T.sandbox({ p0: { hand: ['doom_41'], board: ['tx_vanilla', 'tx_vanilla'], grave: ['accel_02', 'tx_big', 'tx_vanilla', 'tx_vanilla'], mana: 6, deck: filler(5),
       chooser: scripted([function (s, cands) { return cands.slice(0, s.count); }]) }, p1: { deck: filler(5) } });
     await play(g, 0, 'doom_41');
     eq(g.players[0].board.length, 5);
-    eq(g.players[0].mana, 4, '時戻しの機械人形 fired (mana +4)');
+    eq(g.players[0].mana, 2, 'マナ喰いの小妖精 fired (mana +2)');
   });
 
   test('スケルトンキング: fills the board with 骸骨兵 朧, all my monsters have 突進, curse 3 when destroyed', async function () {

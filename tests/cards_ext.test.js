@@ -96,7 +96,8 @@
     const drake = byDef(g.players[0].hand, 'accel_14');
     const c0 = g.costOf(0, drake);
     await play(g, 0, 'accel_27');
-    eq(g.costOf(0, drake), c0 - 2);
+    eq(g.costOf(0, drake), c0, '2026-12b: the hand dragon discount is gone');
+    eq(g.players[1].flags.nextTurnManaDown, 3, 'the opponent has 3 less mana next turn');
     const m = g.players[0].mana;
     await play(g, 0, 'accel_28');
     eq(g.players[0].mana, m - 5 + 2);
@@ -171,13 +172,13 @@
     eq(g.players[0].life, 41, 'under 40 is untouched');
   });
 
-  test('骸の黒竜 (2026-12): 9/7 rush; discard any, then +2/+2 and curse 1 per grave monster (nothing exiled)', async function () {
+  test('骸の黒竜 (2026-12b): 9/7 貫通・突進; discard any, then +2/+2 and curse 1 per grave monster (nothing exiled)', async function () {
     const g = await T.sandbox({ p0: { hand: ['doom_26'], grave: ['tx_vanilla', 'tx_vanilla', 'tx_vanilla', 'gen_05'], mana: 10, deck: filler(3) } });
     await play(g, 0, 'doom_26');
     const d = mon(g, 0, 'doom_26');
     eq(g.atkOf(d), 9 + 6); eq(g.hpOf(d), 7 + 6); eq(g.players[1].curse, 3);
     eq(g.players[0].grave.filter(function (c) { return DB.get(c.defId).type === 'monster'; }).length, 3);
-    eq(g.players[0].exile.length, 0); ok(g.canAttackWith(0, d), 'rush');
+    eq(g.players[0].exile.length, 0); ok(g.hasKeyword(d, 'pierce') && g.hasKeyword(d, 'charge') && !g.hasKeyword(d, 'rush'));
   });
 
   test('終焉を告げる騎士: on death destroys an enemy monster', async function () {
@@ -207,7 +208,7 @@
     const m = g.players[0].board[0], a0 = g.atkOf(m), h0 = g.maxHpOf(m);
     await play(g, 0, 'gen_34', { targets: [m.uid] });
     eq(g.atkOf(m), a0 + 3); eq(g.maxHpOf(m), h0 + 3);
-    await play(g, 0, 'gen_35');
+    await play(g, 0, 'gen_35', { x: 1 }); // 2026-12b: コストX・+X/+X
     eq(g.atkOf(m), a0 + 4); eq(g.atkOf(g.players[0].phantoms[0]), a0 + 1);
     await play(g, 0, 'accel_29', { targets: [m.uid], x: 4 });
     eq(g.atkOf(m), a0 + 8);
@@ -215,8 +216,10 @@
     await play(g, 0, 'chain_28', { targets: [m.uid] });
     ok(g.atkOf(m) >= a0 + 8 + chain, '雷纏い adds the chain');
     const beforeDead = g.atkOf(m);
-    await play(g, 0, 'doom_30', { targets: [m.uid] });
-    eq(g.atkOf(m), beforeDead + 2);
+    const phBefore = g.atkOf(g.players[0].phantoms[0]);
+    await play(g, 0, 'doom_30'); // 2026-12b: all my monsters, +2/+1 per grave monster (2) and 吸命
+    eq(g.atkOf(m), beforeDead + 4); eq(g.atkOf(g.players[0].phantoms[0]), phBefore + 4);
+    ok(g.hasKeyword(m, 'lifesteal') && g.hasKeyword(g.players[0].phantoms[0], 'lifesteal'));
     const at = g.atkOf(m), hp = g.maxHpOf(m);
     await play(g, 0, 'gen_40', { targets: [m.uid] });
     eq(g.atkOf(m), at * 2); eq(g.maxHpOf(m), hp * 2);
@@ -234,6 +237,8 @@
     const base = DB.get('tx_vanilla').atk;
     eq(g2.atkOf(g2.players[0].board[0]), base + 3);
     await g.endTurn(0); await g.endTurn(1); await g.endTurn(0); await g.endTurn(1);
+    eq(g.players[0].timed.length, 1, '2026-12b: 時限3 → not yet');
+    await g.endTurn(0); await g.endTurn(1);
     eq(g.players[0].timed.length, 0, 'fired');
     ok(g.atkOf(b) >= DB.get('tx_vanilla').atk + 3, '+3 from 時の加護');
   });
@@ -288,10 +293,13 @@
     await play(g, 0, 'copy_30'); eq(p.maxMana, 30);
     await play(g, 0, 'accel_33'); eq(p.maxMana, 60);
     await play(g, 0, 'accel_33'); eq(p.maxMana, 120, 'no cap');
-    await play(g, 0, 'doom_31'); eq(p.maxMana, 122); eq(p.life, 35);
+    await play(g, 0, 'doom_31'); eq(p.maxMana, 121); eq(p.life, 37, '2026-12b: 3 life, +1');
     await play(g, 0, 'gen_41'); eq(g.players[1].maxMana, 28);
     p.chain = 3;
-    await play(g, 0, 'chain_30'); eq(p.maxMana, 122, 'chain < 10');
+    const before = { hand: p.hand.length, mana: p.mana, life: g.players[1].life };
+    await play(g, 0, 'chain_30'); // 2026-12b: chain 4 → 4 random picks of draw 1 / mana 1 / 1 damage
+    eq(p.maxMana, 121);
+    eq((p.hand.length - (before.hand - 1)) + (p.mana - (before.mana - 4)) + (before.life - g.players[1].life), 4, 'exactly 4 effects');
   });
 
   test('max mana: 竜脈の紋章 (+1 per turn), 未来の器 (timed +3), 知識の器 (discard N → +N), マナの巨人 (X = max mana)', async function () {
@@ -300,15 +308,18 @@
     const giant = mon(g, 0, 'gen_42');
     eq(g.atkOf(giant), 5); eq(g.hpOf(giant), 5);
     await play(g, 0, 'time_30');
+    const m0 = p.mana;
     await play(g, 0, 'cycle_29', { targets: [] });
-    // default chooser for an up-to pick: count how many were discarded
+    // default chooser for an up-to pick: count how many were discarded（2026-12b: 1枚につきマナ回復）
     const discarded = 3 - p.hand.filter(function (c) { return c.defId === 'basic_01'; }).length;
-    eq(p.maxMana, 5 + discarded);
+    eq(p.maxMana, 5); eq(p.mana, m0 - 1 + discarded);
     const mm = p.maxMana;
     await g.endTurn(0); await g.endTurn(1);
     eq(p.maxMana, mm + 2, '竜脈の紋章: +1 +1');
     await g.endTurn(0); await g.endTurn(1);
-    eq(p.maxMana, mm + 4 + 3, '未来の器 fired (+3)');
+    eq(p.timed.length, 1, '未来の器: 時限3 → not yet');
+    await g.endTurn(0); await g.endTurn(1);
+    eq(p.timed.length, 0); eq(p.maxMana, mm + 6); eq(p.mana, p.maxMana + 2, '未来の器 fired (mana +2)');
     eq(g.atkOf(giant), p.maxMana, 'giant tracks max mana');
   });
 
