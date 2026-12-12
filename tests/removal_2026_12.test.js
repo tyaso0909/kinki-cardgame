@@ -122,3 +122,30 @@
     });
   });
 })(globalThis.G = globalThis.G || {});
+
+// ---- 蓄積は魔法・紋章・フィールドにも付けられる（2026-12-12）----
+(function (G) {
+  const T = G.Test, test = T.test, eq = T.eq;
+  const DB = G.CardDB, Fx = G.Fx;
+  function reg(def) { if (!DB.has(def.id)) DB.register(def); return def; }
+  reg({ id: 't_acc_filler', name: '蓄積テスト燃料', type: 'spell', cost: 0, effects: { onPlay: Fx.draw(0) } });
+  reg({ id: 't_acc_spell', name: '蓄積テスト魔法', type: 'spell', cost: 5, keywords: ['accumulate'], effects: { onPlay: Fx.draw(1) } });
+  reg({ id: 't_acc_crest', name: '蓄積テスト紋章', type: 'crest', cost: 4, keywords: ['accumulate'], effects: {} });
+  reg({ id: 't_acc_field', name: '蓄積テストフィールド', type: 'field', cost: 3, keywords: ['accumulate'], effects: {} });
+
+  test('蓄積: 魔法・紋章・フィールドでも、手札にある間に使った枚数だけコストが下がる', async function () {
+    const g = await T.sandbox({ p0: { hand: ['t_acc_spell', 't_acc_crest', 't_acc_field', 't_acc_filler', 't_acc_filler'], deck: ['t_acc_filler', 't_acc_filler'], mana: 10 } });
+    const byDef = function (id) { return g.players[0].hand.find(function (c) { return c.defId === id; }); };
+    const costOf = function (id) { return g.costOf(0, byDef(id)); };
+    eq(costOf('t_acc_spell'), 5); eq(costOf('t_acc_crest'), 4); eq(costOf('t_acc_field'), 3);
+    await g.playCard(0, byDef('t_acc_filler').uid);
+    await g.playCard(0, byDef('t_acc_filler').uid);
+    eq(costOf('t_acc_spell'), 3, 'spell -2');
+    eq(costOf('t_acc_crest'), 2, 'crest -2');
+    eq(costOf('t_acc_field'), 1, 'field -2');
+    const mana = g.players[0].mana;
+    await g.playCard(0, byDef('t_acc_spell').uid);
+    eq(g.players[0].mana, mana - 3, 'paid the reduced cost');
+    eq(costOf('t_acc_crest'), 1, 'playing the spell also counts for the others');
+  });
+})(globalThis.G);
