@@ -248,13 +248,12 @@
     ok(mon(g, 0, 'time_38'), 'keeps coming back');
   });
 
-  test('遅れて届く遺言: to grave → 時限2 → back on the board, again and again', async function () {
+  test('遅れて届く遺言 (2026-12-12): cost 0, 2/1; to grave → 時限1 → back on the board, again and again', async function () {
+    const d = DB.get('time_39'); eq(d.cost, 0); eq(d.atk, 2); eq(d.hp, 1);
     const g = await T.sandbox({ p0: { board: ['time_39'], deck: filler(8) }, p1: { deck: filler(8) } });
     await g.makeCtx(1, null).destroy(mon(g, 0, 'time_39'));
     const t = byDef(g.players[0].timed, 'time_39');
-    ok(t && t.timedCount === 2, 'in the timed zone');
-    await g.endTurn(0); await g.endTurn(1);
-    ok(byDef(g.players[0].timed, 'time_39'), 'count 1');
+    ok(t && t.timedCount === 1, 'in the timed zone');
     await g.endTurn(0); await g.endTurn(1);
     ok(mon(g, 0, 'time_39'), 'back');
     await g.makeCtx(1, null).destroy(mon(g, 0, 'time_39'));

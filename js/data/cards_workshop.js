@@ -323,9 +323,10 @@
         ctx.log(ctx.nameOf(c) + 'は時の向こうへ消えた（次の' + owner.name + 'のターンに戻る）');
       } } },
     { id: 'time_39', name: '遅れて届く遺言', type: 'monster', lineage: 'time', role: 'engine', rarity: 'rare',
-      cost: 3, atk: 4, hp: 1, // 2026-12 工房の調整b: 3/3→4/1
-      text: '4/1。このカードが墓地に送られた時、このカードを時限2で時限ゾーンに置く（時限が切れると場に出る）',
-      effects: { onSelfToGrave: function (ctx) { return ctx.addTimed(ctx.card, ctx.owner, 2); } } },
+      // 2026-12 工房の調整b: 3/3→4/1。（2026-12-12 追加）コスト3→0、4/1→2/1、時限2→1
+      cost: 0, atk: 2, hp: 1,
+      text: '2/1。このカードが墓地に送られた時、このカードを時限1で時限ゾーンに置く（時限が切れると場に出る）',
+      effects: { onSelfToGrave: function (ctx) { return ctx.addTimed(ctx.card, ctx.owner, 1); } } },
     // 2026-12 工房の調整b: モンスター（2/4）→紋章
     { id: 'time_40', name: '時告げの鐘撞き', type: 'crest', lineage: 'time', role: 'finisher', rarity: 'rare',
       cost: 3, tags: ['finisher'],
