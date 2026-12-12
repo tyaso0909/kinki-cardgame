@@ -16,7 +16,7 @@ function cleanText(d) {
   segs.forEach((sg, k) => {
     const lead = k <= 2;
     if (lead && d.type === 'monster' && STAT.test(sg)) return;
-    if (lead && sg && sg.split('・').every((x) => kwNames.has(x))) return;
+    if (lead && sg && sg.split('・').every((x) => kwNames.has(x) || /^再演（.+）$/.test(x))) return;
     outSegs.push(sg);
   });
   return outSegs.join('。').replace(/。$/, '');
@@ -37,6 +37,7 @@ const enemy = G.CardDB.all().filter((d) => /^(boss\d|elite\d|bossfield)_\d+$/.te
 function row(d, isEnemy) {
   const kws = (d.keywords || []).map((k) => KW[k] || k);
   if ((d.tags || []).indexOf('dragon') >= 0) kws.push('竜');
+  if (d.reprise !== null && d.reprise !== undefined) kws.push('再演（' + d.reprise + '）');   // 魔法だけのキーワード
   const r = [d.id, d.name, LIN[d.lineage] || 'g', TYP[d.type] || 'm', costStr(d.cost), RAR[d.rarity] || 'c',
     d.type === 'monster' ? statsOf(d)[0] : '', d.type === 'monster' ? statsOf(d)[1] : '',
     kws, cleanText(d), d.flavor || '', artIds.has(d.id) ? 1 : 0];
