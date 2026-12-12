@@ -152,6 +152,8 @@
     effects: { scope: 'any',
       onCardPlayed: function (ctx, ev) { const f = ctx.game.flags; const m = f.mirrorPlayed || (f.mirrorPlayed = { 0: {}, 1: {} }); m[ev.who][G.CardDB.get(ev.card.defId).name] = true; },
       modCost: function (ctx, ev) { const m = ctx.game.flags.mirrorPlayed; if (!m) return ev.cost; return m[1 - ev.who][G.CardDB.get(ev.card.defId).name] ? ev.cost - 1 : ev.cost; } } });
+  // ボス戦フィールドのイラスト（card_art.js は先に読み込まれるので、登録したあとでもう一度割り当てる）
+  if (G.Data && typeof G.Data.applyCardArt === 'function') G.Data.applyCardArt();
 
   // ---- registration helper -------------------------------------------------------------
   function register(def) {

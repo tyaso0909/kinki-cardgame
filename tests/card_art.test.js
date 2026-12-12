@@ -15,4 +15,11 @@
       ok(G.CardDB.tryGet(id), 'def for ' + id);
     });
   });
+
+  test('敵専用カード（ボス・エリート・ボス戦のフィールド）にもイラストがある（2026-12-12）', function () {
+    const enemy = G.CardDB.all().filter(function (d) { return /^(boss|elite)\d+_\d+$|^bossfield_\d+$/.test(d.id); });
+    eq(enemy.length, 41);
+    const missing = enemy.filter(function (d) { return !d.art; }).map(function (d) { return d.name; });
+    eq(missing.length, 0, 'no art: ' + missing.join(','));
+  });
 })(globalThis.G);

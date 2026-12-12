@@ -1,6 +1,6 @@
 'use strict';
 // js/data/card_art.js — カードイラストの割り当て（art/cards/<id>.webp）。
-// 元画像はユーザー提供（600×720 の WebP に縮小）。ここに無いカードは系統色の背景＋種類のシルエットのまま。
+// 元画像はユーザー提供（600×720 の WebP に縮小）。敵専用カード41枚も2026-12-12に追加。ここに無いカードは系統色の背景＋種類のシルエットのまま。
 (function (G) {
   const IDS = [
     'accel_01', 'accel_02', 'accel_03', 'accel_04', 'accel_05', 'accel_06', 'accel_07', 'accel_08',
@@ -40,12 +40,24 @@
     'time_12', 'time_13', 'time_14', 'time_15', 'time_16', 'time_17', 'time_18', 'time_19',
     'time_20', 'time_21', 'time_22', 'time_23', 'time_24', 'time_25', 'time_26', 'time_27',
     'time_28', 'time_29', 'time_30', 'time_31', 'time_32', 'time_33', 'time_34', 'time_35',
-    'time_36', 'time_37', 'time_38', 'time_39', 'time_40', 'time_41', 'time_42'
+    'time_36', 'time_37', 'time_38', 'time_39', 'time_40', 'time_41', 'time_42',
+    // 敵専用カード（ボス・エリート・ボス戦のフィールド、2026-12-12）
+    'boss1_01', 'boss1_02', 'boss1_03', 'boss1_04', 'boss1_05', 'boss2_01', 'boss2_02', 'boss2_03',
+    'boss2_04', 'boss2_05', 'boss3_01', 'boss3_02', 'boss3_03', 'boss3_04', 'boss3_05', 'boss3_06',
+    'boss4_01', 'boss4_02', 'boss4_03', 'boss4_04', 'boss4_05', 'boss4_06', 'boss5_01', 'boss5_02',
+    'boss5_03', 'boss5_04', 'boss5_05', 'elite1_01', 'elite2_01', 'elite3_01', 'elite4_01', 'elite5_01',
+    'elite6_01', 'elite7_01', 'elite8_01', 'elite9_01', 'bossfield_01', 'bossfield_02', 'bossfield_03', 'bossfield_04',
+    'bossfield_05',
   ];
-  IDS.forEach(function (id) {
-    const def = G.CardDB.tryGet(id);
-    if (def) def.art = 'art/cards/' + id + '.webp';
-  });
+  // 後から登録されるカード（enemies.js のボス戦フィールド）のために、何度呼んでもよい
+  function applyCardArt() {
+    IDS.forEach(function (id) {
+      const def = G.CardDB.tryGet(id);
+      if (def && !def.art) def.art = 'art/cards/' + id + '.webp';
+    });
+  }
+  applyCardArt();
   G.Data = G.Data || {};
   G.Data.CARD_ART_IDS = IDS;
+  G.Data.applyCardArt = applyCardArt;
 })(globalThis.G = globalThis.G || {});
