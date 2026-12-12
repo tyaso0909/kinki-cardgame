@@ -99,6 +99,8 @@
     { id: 'charge', name: '突進', rule: '出したターンでも、モンスターにだけ攻撃できる（相手のライフは狙えない）' },
     { id: 'lifesteal', name: '吸命', rule: 'このモンスターがダメージを与えると、同じだけ自分のライフが回復する' },
     { id: 'accumulate', name: '蓄積', rule: '手札にある間に自分がカードを1枚使うたび、このカードのコスト-1（手札を離れると元に戻る）' },
+    // 再演は def.reprise（コスト）で持つ。魔法だけのキーワード
+    { id: 'reprise', name: '再演', rule: '墓地にあるこのカードを、（ ）内のコストを払って使える。使ったあとは除外される（魔法だけが持つ）' },
   ];
   // Terms explained in the card detail when the rules text uses them (or the card itself is one).
   const TERMS = [
@@ -114,7 +116,7 @@
     if ((def.tags || []).indexOf('dragon') >= 0) chips.push(['竜', 'kw-dragon']);
     KEYWORDS.forEach(function (k) { if (kws.includes(k.id)) chips.push([k.name, 'kw-' + k.id]); });
     if (def.reserve) chips.push(['予約', 'kw-reserve']);
-    if (def.reprise != null && def.reprise !== false) chips.push(['再演' + def.reprise, '']);
+    if (def.reprise != null && def.reprise !== false) chips.push(['再演（' + def.reprise + '）', 'kw-reprise']);
     if (def.timed != null && def.timed !== false) chips.push(['時限' + def.timed, '']);
     if (def.key != null) chips.push([def.key === 'wild' ? '鍵・万能' : '鍵', 'kw-key']);
     if (def.bossOnly || def.rarity === 'boss') chips.push(['切り札', '']);
@@ -311,7 +313,7 @@
       def.type === 'monster' ? h('dd', { class: 't-num' }, def.xStats ? 'X / X' : String(def.atk) + ' / ' + String(def.hp)) : null,
     );
     const kwList = ((isInst(x) && x.keywords) || def.keywords || []);
-    const glossary = KEYWORDS.filter(function (k) { return kwList.includes(k.id); }).map(function (k) { return { name: k.name, rule: k.rule }; })
+    const glossary = KEYWORDS.filter(function (k) { return kwList.includes(k.id) || (k.id === 'reprise' && def.reprise != null); }).map(function (k) { return { name: k.name, rule: k.rule }; })
       .concat(TERMS.filter(function (t) {
         if (t.chip) return (def.tags || []).indexOf(t.chip) >= 0;
         return (def.text || '').indexOf(t.word) >= 0 || (t.word === '朧' && isInst(x) && x.oboro);
@@ -322,7 +324,7 @@
     const effectText = (def.text || '').split('。').filter(function (seg) {
       const s = seg.trim();
       if (/^(\d+|X)\/(\d+|X)$/.test(s)) return false;
-      if (s && s.split('・').every(function (w) { return kwNames.indexOf(w) >= 0; })) return false;
+      if (s && s.split('・').every(function (w) { return kwNames.indexOf(w) >= 0 || /^再演（(\d+|X)）$/.test(w); })) return false;
       return true;
     }).join('。');
     const kwChips = h('div', { class: 'card-kws detail-kws' }, keywordChips(def, isInst(x) ? x : null));

@@ -383,7 +383,7 @@
       return;
     }
     S.sel = { uid: inst.uid, kind: 'hand', pl };
-    const costTxt = 'コスト' + pl.cost + (pl.from === 'grave' ? '（再演）' : '');
+    const costTxt = 'コスト' + (pl.needsX ? 'X' : pl.cost) + (pl.from === 'grave' ? '（再演）' : '');
     const label = def.type === 'monster' ? '召喚する' : def.type === 'spell' ? '使う' : '置く';
     setPrompt(def.name + '　' + costTxt, [
       { label, cls: 'primary', onClick: () => commitHandCard(inst, pl) },

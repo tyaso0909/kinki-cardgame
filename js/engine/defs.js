@@ -89,6 +89,11 @@
     if (!def.tags) def.tags = [];
     if (def.reserve === undefined) def.reserve = false;
     if (def.reprise === undefined) def.reprise = null;
+    // 再演（X）：魔法だけのキーワード。X は数値か 'X'（使うときに決める）
+    if (def.reprise !== null) {
+      if (def.type !== 'spell') throw new Error(name + ' "' + def.id + '": 再演（reprise）は魔法だけが持てるキーワード');
+      if (!(def.reprise === 'X' || (typeof def.reprise === 'number' && def.reprise >= 0))) throw new Error(name + ' "' + def.id + '": reprise must be a non-negative number or \'X\'');
+    }
     if (def.timed === undefined) def.timed = null;
     if (def.key === undefined) def.key = null;
     if (def.bossOnly === undefined) def.bossOnly = false;

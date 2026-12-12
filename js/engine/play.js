@@ -129,7 +129,7 @@
     const def = G.CardDB.get(inst.defId);
     const from = inst.zone;
     const cost = legal.cost;
-    if (def.cost === 'X' && typeof choices.x !== 'number') choices.x = p.mana; // default X = all mana
+    if (legal.needsX && typeof choices.x !== 'number') choices.x = p.mana; // default X = all mana（コストX・再演（X）とも）
     const finalCost = this.costOf(pIdx, inst, { from: from, choices: choices });
     if (finalCost > p.mana) return { ok: false, reason: 'mana' };
     const self = this;

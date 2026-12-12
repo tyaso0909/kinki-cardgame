@@ -308,7 +308,10 @@
       if (!def.effects.canPlay(ctx)) return { ok: false, reason: 'canPlay' };
     }
     const cost = this.costOf(p.idx, inst, { from: from, choices: choices });
-    if (def.cost === 'X' && (!choices || typeof choices.x !== 'number')) {
+    // 払う量を使うときに決めるか：手札からは「コストX」、墓地からの再演は「再演（X）」
+    const viaReprise = from === 'grave' && def.reprise !== null && def.reprise !== undefined && !this.status(p.idx, 'gravePlayable');
+    const payX = viaReprise ? def.reprise === 'X' : def.cost === 'X';
+    if (payX && (!choices || typeof choices.x !== 'number')) {
       // X not chosen yet: playable iff any X (0) affordable
       if (cost > p.mana) return { ok: false, reason: 'mana', cost: cost };
       return { ok: true, cost: cost, needsX: true };
