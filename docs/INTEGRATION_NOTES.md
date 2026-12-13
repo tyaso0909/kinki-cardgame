@@ -216,7 +216,7 @@ G.Festival.today() → {id, seed, name, rules:{allCostZero, twoFields, startTabo
 
 - `js/ui/bgm.js` が `G.ui.bgm` を作る。`app.js` の `show()` が画面ごとに `forScreen(name)` を呼ぶ。
   - タイトル画面は無音。メニュー・設定・図鑑・記録・祭・カード一覧 → `title`（封印の子守歌・アナログホラー版）
-  - 戦闘 → `battle`（静かな駆動）。エリート戦（enemyDef.tier === 'elite'）→ `elite`（重圧、`tools/bgm/elite_a.py`）。ボスは `BOSS_TRACK`（敵 id → 曲）に専用曲があればそれ：ループ職人 → `boss_loop`（無限機構、`tools/bgm/boss_loop_a.py`）。まだ無いボスは通常戦闘と同じ
+  - 戦闘 → `battle`（静かな駆動）。エリート戦（enemyDef.tier === 'elite'）→ `elite`（重圧、`tools/bgm/elite_a.py`）。ボスは `BOSS_TRACK`（敵 id → 曲）に専用曲があればそれ：ループ職人 → `boss_loop`（無限機構、`tools/bgm/boss_loop_a.py`）、蒐集者 → `boss_collector`（標本室のワルツ、`tools/bgm/boss_collector_a.py`）。まだ無いボスは通常戦闘と同じ
   - パック開封・ドラフト・マップ（ルート選択）・イベント・休憩 → `explore`（禁域の星図）
   - 戦闘に負けた瞬間 → `defeat`（禁域の口、約16秒・一度だけ。`once`）。ランの終わりの画面でも最後まで鳴らし、あとは無音。負けたときも効果音のジングルは鳴らさない
   - ショップ → `shop`（黒い天幕、`tools/bgm/shop_a.py`）
