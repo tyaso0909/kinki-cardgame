@@ -59,7 +59,7 @@
     } catch (e) { /* ignore */ }
   }
   function unlock(e) {
-    if (!enabled() && !(ui.bgm && ui.bgm.enabled() && ui.bgm.wanted())) return;   // 効果音が切れていても、BGM を流すなら起こす
+    if (!enabled() && !(ui.bgm && ui.bgm.enabled())) return;   // 効果音が切れていても、BGM が有効なら起こす（タイトルのタップで起こし、メニューで流す）
     // a touch pointerdown is not a user activation — wait for its pointerup / touchend / click
     if (e && e.type === 'pointerdown' && e.pointerType && e.pointerType !== 'mouse') return;
     const c = ensure();

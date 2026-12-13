@@ -20,9 +20,9 @@
     battle: { file: 'audio/bgm/battle.mp3', loopSamples: 3681391, rate: 44100 },   // 静かな駆動
   };
   const LEAD = 0.25 + 1.0;            // 目印＋無音 0.25秒と、前に付けたループの最後1秒
-  // 画面 → 曲（ここに無い画面では音楽を止める）
+  // 画面 → 曲（ここに無い画面では音楽を止める。タイトル画面は無音で、メニューから流す）
   const SCREEN_TRACK = {
-    title: 'title', menu: 'title', settings: 'title', codex: 'title', records: 'title', festival: 'title', cardgallery: 'title',
+    menu: 'title', settings: 'title', codex: 'title', records: 'title', festival: 'title', cardgallery: 'title',
     battle: 'battle',
   };
   const FADE_OUT = 0.9, FADE_IN = 1.4;

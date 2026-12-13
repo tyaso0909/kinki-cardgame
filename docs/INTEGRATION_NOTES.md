@@ -215,7 +215,7 @@ G.Festival.today() → {id, seed, name, rules:{allCostZero, twoFields, startTabo
 ## BGM（2026-12-13）
 
 - `js/ui/bgm.js` が `G.ui.bgm` を作る。`app.js` の `show()` が画面ごとに `forScreen(name)` を呼ぶ。
-  - タイトル・メニュー・設定・図鑑・記録・祭・カード一覧 → `title`（封印の子守歌・アナログホラー版）
+  - タイトル画面は無音。メニュー・設定・図鑑・記録・祭・カード一覧 → `title`（封印の子守歌・アナログホラー版）
   - 戦闘（ボス・エリート含む）→ `battle`（静かな駆動）
   - それ以外の画面（マップ・ショップなど）→ 止める（ゆっくり消える）
 - 効果音と同じ AudioContext（`ui.sfx.audio()`）で鳴らす。効果音を切っていても BGM が有効なら最初のタップで起こす。
