@@ -1,6 +1,6 @@
 /* 禁域 — js/ui/bgm.js — BGM（ループする音楽）
  *
- *   G.ui.bgm.forScreen(name)   画面に合わせて曲を切り替える（app.js が画面を出すたびに呼ぶ）
+ *   G.ui.bgm.forScreen(name, params)   画面に合わせて曲を切り替える（app.js が画面を出すたびに呼ぶ。戦闘は相手で曲を選ぶ）
  *   G.ui.bgm.play(track|null)  曲を流す（null で止める）。曲どうしはゆっくり入れ替わる。
  *                              同じ曲に戻ったときは、前に止めたところの続きから流す（戦闘のあとマップで頭から始まらないように）
  *   G.ui.bgm.preload(track)    先に読み込んでおく
@@ -21,6 +21,7 @@
     title:  { file: 'audio/bgm/title.mp3',  loopSamples: 4329818, rate: 44100 },   // 封印の子守歌（アナログホラー版）
     battle: { file: 'audio/bgm/battle.mp3', loopSamples: 3681391, rate: 44100 },   // 静かな駆動
     explore: { file: 'audio/bgm/explore.mp3', loopSamples: 2919724, rate: 44100 }, // 禁域の星図（パック開封・ルート選択）
+    elite: { file: 'audio/bgm/elite.mp3', loopSamples: 1603636, rate: 44100 },     // 重圧（エリート戦。9体共通）
     shop: { file: 'audio/bgm/shop.mp3', loopSamples: 2419200, rate: 44100 },       // 黒い天幕（ショップ）
     // 宝物庫の灯（勝利〜報酬）。勝利の瞬間に前奏（ファンファーレ）から始まり、報酬画面では本体がループする。
     // 前奏つきの曲は毎回頭から流し（続きからにしない）、前の曲はすばやく消して、すぐに鳴らす。
@@ -146,10 +147,17 @@
     if (!TRACKS[name] || !enabled() || !ctx || ctx.state !== 'running') return;
     load(name, ctx).catch(() => {});
   }
-  function forScreen(screen) {
+  // 戦闘の曲は相手で選ぶ（エリートは専用曲。ボスは今は通常戦闘と同じ）
+  function battleTrack(params) {
+    const edef = (params && params.enemyDef) || {};
+    if (edef.tier === 'elite') return 'elite';
+    return 'battle';
+  }
+  function forScreen(screen, params) {
     if (screen === 'battle') setTimeout(() => { preload('victory'); preload('defeat'); }, 3000);
     if (screen === 'runend' && want === 'defeat') return;   // 敗北の曲は鳴り終わるまで切らない
-    if (Object.prototype.hasOwnProperty.call(SCREEN_TRACK, screen)) play(SCREEN_TRACK[screen]);
+    if (screen === 'battle') play(battleTrack(params));
+    else if (Object.prototype.hasOwnProperty.call(SCREEN_TRACK, screen)) play(SCREEN_TRACK[screen]);
     else play(null);
   }
   function refresh() { sync(); }

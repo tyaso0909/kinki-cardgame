@@ -84,7 +84,7 @@
     currentDef = def;
     stage.appendChild(el);
     document.documentElement.dataset.screen = name;
-    if (ui.bgm) { try { ui.bgm.forScreen(name); } catch (e) { console.error(e); } }   // 画面に合わせて BGM を切り替える
+    if (ui.bgm) { try { ui.bgm.forScreen(name, params); } catch (e) { console.error(e); } }   // 画面に合わせて BGM を切り替える
 
     try {
       await def.mount(el, params || {});
