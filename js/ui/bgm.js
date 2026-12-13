@@ -1,7 +1,8 @@
 /* 禁域 — js/ui/bgm.js — BGM（ループする音楽）
  *
  *   G.ui.bgm.forScreen(name)   画面に合わせて曲を切り替える（app.js が画面を出すたびに呼ぶ）
- *   G.ui.bgm.play(track|null)  曲を流す（null で止める）。曲どうしはゆっくり入れ替わる
+ *   G.ui.bgm.play(track|null)  曲を流す（null で止める）。曲どうしはゆっくり入れ替わる。
+ *                              同じ曲に戻ったときは、前に止めたところの続きから流す（戦闘のあとマップで頭から始まらないように）
  *   G.ui.bgm.refresh()         設定（bgm / bgmVol）を反映する
  *   G.ui.bgm.enabled() / volume() / current()
  *
@@ -18,12 +19,14 @@
   const TRACKS = {
     title:  { file: 'audio/bgm/title.mp3',  loopSamples: 4329818, rate: 44100 },   // 封印の子守歌（アナログホラー版）
     battle: { file: 'audio/bgm/battle.mp3', loopSamples: 3681391, rate: 44100 },   // 静かな駆動
+    explore: { file: 'audio/bgm/explore.mp3', loopSamples: 2919724, rate: 44100 }, // 禁域の星図（パック開封・ルート選択）
   };
   const LEAD = 0.25 + 1.0;            // 目印＋無音 0.25秒と、前に付けたループの最後1秒
   // 画面 → 曲（ここに無い画面では音楽を止める。タイトル画面は無音で、メニューから流す）
   const SCREEN_TRACK = {
     menu: 'title', settings: 'title', codex: 'title', records: 'title', festival: 'title', cardgallery: 'title',
     battle: 'battle',
+    packopen: 'explore', draft: 'explore', map: 'explore',
   };
   const FADE_OUT = 0.9, FADE_IN = 1.4;
 
@@ -34,6 +37,7 @@
   let want = null;                    // 流したい曲
   let cur = null;                     // { name, src, gain, ctx, startedAt, offset }
   const buffers = {};                 // name → Promise<{ buffer, loopStart, loopEnd }>
+  const resumeAt = {};                // name → ループの中で次に流し始める位置（秒）
 
   function audio() { return ui.sfx && typeof ui.sfx.audio === 'function' ? ui.sfx.audio() : null; }
 
@@ -68,6 +72,10 @@
   function stopCur(fade) {
     if (!cur) return;
     const c = cur; cur = null;
+    try {   // どこまで流したかを覚えておく（フェードで消える分も含めて、だいたいの位置でよい）
+      const len = c.loopEnd - c.loopStart;
+      if (len > 0) resumeAt[c.name] = ((c.ctx.currentTime - c.startedAt) + c.offset) % len;
+    } catch (e) { /* ignore */ }
     try {
       const now = c.ctx.currentTime;
       c.gain.gain.cancelScheduledValues(now);
@@ -96,8 +104,10 @@
       gain.gain.setValueAtTime(0, ctx.currentTime);
       gain.gain.linearRampToValueAtTime(volume(), ctx.currentTime + FADE_IN);
       src.connect(gain); gain.connect(ctx.destination);
-      src.start(0, t.loopStart);
-      cur = { name, src, gain, ctx, startedAt: ctx.currentTime, loopStart: t.loopStart };
+      const len = t.loopEnd - t.loopStart;
+      const offset = len > 0 ? (resumeAt[name] || 0) % len : 0;
+      src.start(0, t.loopStart + offset);
+      cur = { name, src, gain, ctx, startedAt: ctx.currentTime, offset, loopStart: t.loopStart, loopEnd: t.loopEnd };
     }).catch((e) => { if (globalThis.console) console.warn('BGM を読み込めなかった', e); });
   }
   function applyVolume() {
@@ -128,5 +138,5 @@
     });
   }
 
-  ui.bgm = { play, forScreen, refresh, enabled, volume, current: () => (cur ? cur.name : null), wanted: () => want, tracks: () => Object.keys(TRACKS) };
+  ui.bgm = { play, forScreen, refresh, enabled, volume, current: () => (cur ? cur.name : null), state: () => (cur ? { name: cur.name, offset: cur.offset } : null), wanted: () => want, tracks: () => Object.keys(TRACKS) };
 })(globalThis.G = globalThis.G || {});

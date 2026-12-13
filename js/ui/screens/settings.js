@@ -77,7 +77,7 @@
           toggle(s.sound !== false, (v) => { set({ sound: v }); if (v && ui.sfx) { ui.sfx.unlock(); ui.sfx.play('spell'); } })),
         setting('効果音の音量', null,
           seg([['0.3', '小'], ['0.6', '中'], ['1', '大']], String(s.soundVol != null ? s.soundVol : 0.6), (v) => { set({ soundVol: Number(v) }); if (ui.sfx) ui.sfx.play('summon'); })),
-        setting('BGM', 'タイトル・メニュー・戦闘の音楽',
+        setting('BGM', 'メニュー・マップ・戦闘の音楽',
           toggle(s.bgm !== false, (v) => { set({ bgm: v }); if (ui.sfx) ui.sfx.unlock(); if (ui.bgm) ui.bgm.refresh(); })),
         setting('BGMの音量', null,
           seg([['0.25', '小'], ['0.5', '中'], ['0.8', '大']], String(s.bgmVol != null ? s.bgmVol : 0.5), (v) => { set({ bgmVol: Number(v) }); if (ui.bgm) ui.bgm.refresh(); })),

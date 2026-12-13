@@ -217,6 +217,8 @@ G.Festival.today() → {id, seed, name, rules:{allCostZero, twoFields, startTabo
 - `js/ui/bgm.js` が `G.ui.bgm` を作る。`app.js` の `show()` が画面ごとに `forScreen(name)` を呼ぶ。
   - タイトル画面は無音。メニュー・設定・図鑑・記録・祭・カード一覧 → `title`（封印の子守歌・アナログホラー版）
   - 戦闘（ボス・エリート含む）→ `battle`（静かな駆動）
+  - パック開封・ドラフト・マップ（ルート選択）→ `explore`（禁域の星図）
+  - 同じ曲に戻ったときは、前に止めた位置の続きから流す
   - それ以外の画面（マップ・ショップなど）→ 止める（ゆっくり消える）
 - 効果音と同じ AudioContext（`ui.sfx.audio()`）で鳴らす。効果音を切っていても BGM が有効なら最初のタップで起こす。
 - 設定: `bgm`（既定 true）、`bgmVol`（既定 0.5、小 0.25 / 中 0.5 / 大 0.8）。
