@@ -30,7 +30,7 @@
   const SCREEN_TRACK = {
     menu: 'title', settings: 'title', codex: 'title', records: 'title', festival: 'title', cardgallery: 'title',
     battle: 'battle',
-    packopen: 'explore', draft: 'explore', map: 'explore',
+    packopen: 'explore', draft: 'explore', map: 'explore', event: 'explore', rest: 'explore',   // イベント・休憩もマップと同じ曲（続けて流れる）
     reward: 'victory',
   };
   const FADE_OUT = 0.9, FADE_IN = 1.4;

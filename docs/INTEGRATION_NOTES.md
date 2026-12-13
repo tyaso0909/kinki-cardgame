@@ -217,7 +217,7 @@ G.Festival.today() → {id, seed, name, rules:{allCostZero, twoFields, startTabo
 - `js/ui/bgm.js` が `G.ui.bgm` を作る。`app.js` の `show()` が画面ごとに `forScreen(name)` を呼ぶ。
   - タイトル画面は無音。メニュー・設定・図鑑・記録・祭・カード一覧 → `title`（封印の子守歌・アナログホラー版）
   - 戦闘（ボス・エリート含む）→ `battle`（静かな駆動）
-  - パック開封・ドラフト・マップ（ルート選択）→ `explore`（禁域の星図）
+  - パック開封・ドラフト・マップ（ルート選択）・イベント・休憩 → `explore`（禁域の星図）
   - 戦闘に勝った瞬間（'win' の合図、finish() でも念のため）→ `victory`（宝物庫の灯）。前奏のファンファーレから始まり、報酬画面ではそのまま本体がループする。
     勝ったときは効果音の勝利ジングルを鳴らさない（BGM を切っているときは鳴らす）。前奏つきの曲は毎回頭から（`introSamples`、`tools/bgm/victory_b.py`）。
   - 同じ曲に戻ったときは、前に止めた位置の続きから流す
