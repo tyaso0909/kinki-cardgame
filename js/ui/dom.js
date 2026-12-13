@@ -229,7 +229,7 @@
 
   // Settings access with a localStorage fallback (used by settings screen & boot).
   const SETTINGS_KEY = 'kinki.settings';
-  const DEFAULTS = { anim: 'normal', autoFast: false, sound: true, soundVol: 0.6, theme: 'dark' };
+  const DEFAULTS = { anim: 'normal', autoFast: false, sound: true, soundVol: 0.6, bgm: true, bgmVol: 0.5, theme: 'dark' };
   function settingsGet() {
     try {
       if (G.Save && G.Save.settings && typeof G.Save.settings.get === 'function') {

@@ -59,7 +59,7 @@
     } catch (e) { /* ignore */ }
   }
   function unlock(e) {
-    if (!enabled()) return;
+    if (!enabled() && !(ui.bgm && ui.bgm.enabled() && ui.bgm.wanted())) return;   // 効果音が切れていても、BGM を流すなら起こす
     // a touch pointerdown is not a user activation — wait for its pointerup / touchend / click
     if (e && e.type === 'pointerdown' && e.pointerType && e.pointerType !== 'mouse') return;
     const c = ensure();
@@ -282,5 +282,7 @@
   }
   hookRun();
 
-  ui.sfx = { play, battle, enabled, volume, names: () => Object.keys(SOUNDS), unlock: ensure, recent: () => recent.slice(), state: () => (ctx ? ctx.state : 'none') };
+  // BGM（js/ui/bgm.js）も同じ AudioContext で鳴らす
+  function audio() { return ctx && ctx.state !== 'closed' ? ctx : null; }
+  ui.sfx = { audio, play, battle, enabled, volume, names: () => Object.keys(SOUNDS), unlock: ensure, recent: () => recent.slice(), state: () => (ctx ? ctx.state : 'none') };
 })(globalThis.G = globalThis.G || {});
