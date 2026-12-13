@@ -3,6 +3,7 @@
  *   G.ui.bgm.forScreen(name)   画面に合わせて曲を切り替える（app.js が画面を出すたびに呼ぶ）
  *   G.ui.bgm.play(track|null)  曲を流す（null で止める）。曲どうしはゆっくり入れ替わる。
  *                              同じ曲に戻ったときは、前に止めたところの続きから流す（戦闘のあとマップで頭から始まらないように）
+ *   G.ui.bgm.preload(track)    先に読み込んでおく
  *   G.ui.bgm.refresh()         設定（bgm / bgmVol）を反映する
  *   G.ui.bgm.enabled() / volume() / current()
  *
@@ -20,6 +21,9 @@
     title:  { file: 'audio/bgm/title.mp3',  loopSamples: 4329818, rate: 44100 },   // 封印の子守歌（アナログホラー版）
     battle: { file: 'audio/bgm/battle.mp3', loopSamples: 3681391, rate: 44100 },   // 静かな駆動
     explore: { file: 'audio/bgm/explore.mp3', loopSamples: 2919724, rate: 44100 }, // 禁域の星図（パック開封・ルート選択）
+    // 宝物庫の灯（勝利〜報酬）。勝利の瞬間に前奏（ファンファーレ）から始まり、報酬画面では本体がループする。
+    // 前奏つきの曲は毎回頭から流し（続きからにしない）、前の曲はすばやく消して、すぐに鳴らす。
+    victory: { file: 'audio/bgm/victory.mp3', loopSamples: 1628308, introSamples: 407077, rate: 44100, fadeIn: 0.02, fadeOutPrev: 0.35 },
   };
   const LEAD = 0.25 + 1.0;            // 目印＋無音 0.25秒と、前に付けたループの最後1秒
   // 画面 → 曲（ここに無い画面では音楽を止める。タイトル画面は無音で、メニューから流す）
@@ -27,6 +31,7 @@
     menu: 'title', settings: 'title', codex: 'title', records: 'title', festival: 'title', cardgallery: 'title',
     battle: 'battle',
     packopen: 'explore', draft: 'explore', map: 'explore',
+    reward: 'victory',
   };
   const FADE_OUT = 0.9, FADE_IN = 1.4;
 
@@ -61,34 +66,37 @@
         const lim = Math.min(ch.length, Math.floor(buffer.sampleRate * 0.4));
         let m = 0;
         for (let i = 0; i < lim; i++) { if (Math.abs(ch[i]) > 0.3) { m = i; break; } }
-        const loopStart = m / buffer.sampleRate + LEAD;
+        const head = m / buffer.sampleRate + 0.25;                       // 目印＋無音のすぐあと（前奏つきの曲はここから流す）
+        const loopStart = t.introSamples ? head + t.introSamples / t.rate : m / buffer.sampleRate + LEAD;
         const loopEnd = loopStart + t.loopSamples / t.rate;
-        return { buffer, loopStart, loopEnd: Math.min(loopEnd, buffer.duration) };
+        return { buffer, head, loopStart, loopEnd: Math.min(loopEnd, buffer.duration) };
       })
       .catch((e) => { delete buffers[name]; throw e; });
     return buffers[name];
   }
 
+  // fade: true = ふつうのフェード、数値 = その秒数で消す、false = すぐ消す
   function stopCur(fade) {
     if (!cur) return;
     const c = cur; cur = null;
-    try {   // どこまで流したかを覚えておく（フェードで消える分も含めて、だいたいの位置でよい）
+    const out = typeof fade === 'number' ? fade : (fade ? FADE_OUT : 0.05);
+    try {   // どこまで流したかを覚えておく（フェードで消える分も含めて、だいたいの位置でよい）。前奏つきの曲は毎回頭から
       const len = c.loopEnd - c.loopStart;
-      if (len > 0) resumeAt[c.name] = ((c.ctx.currentTime - c.startedAt) + c.offset) % len;
+      if (len > 0 && !TRACKS[c.name].introSamples) resumeAt[c.name] = ((c.ctx.currentTime - c.startedAt) + c.offset) % len;
     } catch (e) { /* ignore */ }
     try {
       const now = c.ctx.currentTime;
       c.gain.gain.cancelScheduledValues(now);
       c.gain.gain.setValueAtTime(c.gain.gain.value, now);
-      c.gain.gain.linearRampToValueAtTime(0, now + (fade ? FADE_OUT : 0.05));
-      c.src.stop(now + (fade ? FADE_OUT : 0.05) + 0.05);
+      c.gain.gain.linearRampToValueAtTime(0, now + out);
+      c.src.stop(now + out + 0.05);
     } catch (e) { /* ignore */ }
   }
 
   // 実際に鳴らす（いまの曲と違えば入れ替える）。鳴らせない状態なら、次のタップで sync() がもう一度呼ばれる
   function sync() {
     const name = enabled() ? want : null;
-    if (cur && (!name || cur.name !== name || cur.ctx !== audio() || cur.ctx.state === 'closed')) stopCur(true);
+    if (cur && (!name || cur.name !== name || cur.ctx !== audio() || cur.ctx.state === 'closed')) stopCur((name && TRACKS[name].fadeOutPrev) || true);
     if (!name || (cur && cur.name === name)) { applyVolume(); return; }
     const ctx = audio();
     if (ctx && !ctx.__bgmWatch && typeof ctx.addEventListener === 'function') {
@@ -102,11 +110,12 @@
       src.buffer = t.buffer; src.loop = true; src.loopStart = t.loopStart; src.loopEnd = t.loopEnd;
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(volume(), ctx.currentTime + FADE_IN);
+      gain.gain.linearRampToValueAtTime(volume(), ctx.currentTime + (TRACKS[name].fadeIn || FADE_IN));
       src.connect(gain); gain.connect(ctx.destination);
       const len = t.loopEnd - t.loopStart;
-      const offset = len > 0 ? (resumeAt[name] || 0) % len : 0;
-      src.start(0, t.loopStart + offset);
+      let offset;
+      if (TRACKS[name].introSamples) { offset = t.head - t.loopStart; src.start(0, t.head); }   // 前奏から（offset は負：前奏の長さ）
+      else { offset = len > 0 ? (resumeAt[name] || 0) % len : 0; src.start(0, t.loopStart + offset); }
       cur = { name, src, gain, ctx, startedAt: ctx.currentTime, offset, loopStart: t.loopStart, loopEnd: t.loopEnd };
     }).catch((e) => { if (globalThis.console) console.warn('BGM を読み込めなかった', e); });
   }
@@ -121,7 +130,14 @@
   }
 
   function play(name) { want = name && TRACKS[name] ? name : null; sync(); }
+  // 先に読み込んでおく（勝利のファンファーレを、勝った瞬間に遅れずに鳴らすため）
+  function preload(name) {
+    const ctx = audio();
+    if (!TRACKS[name] || !enabled() || !ctx || ctx.state !== 'running') return;
+    load(name, ctx).catch(() => {});
+  }
   function forScreen(screen) {
+    if (screen === 'battle') setTimeout(() => preload('victory'), 3000);
     if (Object.prototype.hasOwnProperty.call(SCREEN_TRACK, screen)) play(SCREEN_TRACK[screen]);
     else play(null);
   }
@@ -141,5 +157,5 @@
     });
   }
 
-  ui.bgm = { play, forScreen, refresh, enabled, volume, current: () => (cur ? cur.name : null), state: () => (cur ? { name: cur.name, offset: cur.offset } : null), wanted: () => want, tracks: () => Object.keys(TRACKS) };
+  ui.bgm = { play, preload, forScreen, refresh, enabled, volume, current: () => (cur ? cur.name : null), state: () => (cur ? { name: cur.name, offset: cur.offset } : null), wanted: () => want, tracks: () => Object.keys(TRACKS) };
 })(globalThis.G = globalThis.G || {});

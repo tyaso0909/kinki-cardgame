@@ -247,7 +247,11 @@
       case 'relicAbility': play('relic'); break;
       case 'deckout': play('lose'); break;
       case 'illegal': play('deny'); break;
-      case 'win': play(game && p.winner != null ? (p.winner === 0 ? 'win' : 'lose') : 'win'); break;
+      case 'win': {
+        const won = !(game && p.winner != null) || p.winner === 0;
+        if (won && ui.bgm && ui.bgm.enabled()) break;   // 勝ったときは BGM の勝利のファンファーレが鳴るので、効果音のジングルは鳴らさない
+        play(won ? 'win' : 'lose'); break;
+      }
       default: break;
     }
   }
