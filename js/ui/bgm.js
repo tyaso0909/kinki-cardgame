@@ -23,6 +23,7 @@
     explore: { file: 'audio/bgm/explore.mp3', loopSamples: 2919724, rate: 44100 }, // 禁域の星図（パック開封・ルート選択）
     boss_loop: { file: 'audio/bgm/boss_loop.mp3', loopSamples: 1814400, rate: 44100 }, // 無限機構（ボス：ループ職人）
     boss_collector: { file: 'audio/bgm/boss_collector.mp3', loopSamples: 1512000, rate: 44100 }, // 標本室のワルツ（ボス：蒐集者）
+    boss_storm: { file: 'audio/bgm/boss_storm.mp3', loopSamples: 1587600, rate: 44100 }, // 雷雲の螺旋（ボス：ストームの魔術師）
     elite: { file: 'audio/bgm/elite.mp3', loopSamples: 1603636, rate: 44100 },     // 重圧（エリート戦。9体共通）
     shop: { file: 'audio/bgm/shop.mp3', loopSamples: 2419200, rate: 44100 },       // 黒い天幕（ショップ）
     // 宝物庫の灯（勝利〜報酬）。勝利の瞬間に前奏（ファンファーレ）から始まり、報酬画面では本体がループする。
@@ -150,7 +151,7 @@
     load(name, ctx).catch(() => {});
   }
   // 戦闘の曲は相手で選ぶ（エリートは専用曲。ボスは専用曲があればそれ、なければ通常戦闘と同じ）
-  const BOSS_TRACK = { boss_loop_artisan: 'boss_loop', boss_collector: 'boss_collector' };
+  const BOSS_TRACK = { boss_loop_artisan: 'boss_loop', boss_collector: 'boss_collector', boss_storm_magus: 'boss_storm' };
   function battleTrack(params) {
     const edef = (params && params.enemyDef) || {};
     if (edef.id && BOSS_TRACK[edef.id]) return BOSS_TRACK[edef.id];
