@@ -1,66 +1,49 @@
 /* 禁域 — css/tv.css — アナログテレビ風（タイトル・メインメニュー）。効果の動きは js/ui/tvfx.js */
 
-/* ---------- 画面全体に重ねる層 ---------- */
-.tvfx { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
-.tvfx > div { position: absolute; inset: 0; }
-.tvfx-noise {
-  background-image: var(--tv-noise);
-  background-size: 160px;
-  mix-blend-mode: screen;
-  opacity: .06;
-  animation: tvNoise .45s steps(1) infinite, tvFlicker 3.7s steps(1) infinite;
-}
-.tvfx-lines { background: repeating-linear-gradient(0deg, rgba(0,0,0,.26) 0 1px, transparent 1px 3px); opacity: .55; }
-.tvfx-vignette {
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.6) 100%);
-  box-shadow: inset 0 0 60px 18px rgba(0,0,0,.7);
-  border-radius: 22px / 28px;
-}
+/* ---------- テレビの画面の中だけの効果 ---------- */
+.tv-glass .tvfx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2; border-radius: inherit; }
 /* 砂嵐がちらつく：テクスチャの位置を飛ばし、明るさを少し揺らす */
 @keyframes tvNoise {
   0% { background-position: 0 0; } 17% { background-position: -47px 31px; } 33% { background-position: 63px -12px; }
   50% { background-position: -18px -71px; } 67% { background-position: 88px 44px; } 83% { background-position: -66px 9px; }
 }
 @keyframes tvFlicker {
-  0% { opacity: .06; } 21% { opacity: .085; } 23% { opacity: .05; } 47% { opacity: .07; } 49% { opacity: .11; } 51% { opacity: .06; } 78% { opacity: .075; }
+  0% { opacity: .22; } 21% { opacity: .28; } 23% { opacity: .18; } 47% { opacity: .24; } 49% { opacity: .34; } 51% { opacity: .22; } 78% { opacity: .26; }
 }
-/* ノイズの帯：上から下へ一度流れる */
-.tvfx > .tvfx-band {
-  inset: auto 0 auto 0; top: 0; height: var(--h, 9vh);
+/* ノイズの帯：画面の上から下へ一度流れる */
+.tvfx .tvfx-band {
+  position: absolute; left: 0; right: 0; top: 0; height: var(--h, 20%);
   background:
-    linear-gradient(180deg, transparent, rgba(255,255,255,.10) 40%, rgba(255,255,255,.16) 55%, transparent),
+    linear-gradient(180deg, transparent, rgba(255,255,255,.14) 40%, rgba(255,255,255,.22) 55%, transparent),
     var(--tv-noise);
-  background-size: 100% 100%, 160px;
+  background-size: 100% 100%, 140px;
   mix-blend-mode: screen;
   opacity: 0;
-  transform: translateY(-20vh);
+  transform: translateY(-120%);
 }
-.tvfx > .tvfx-band.roll { animation: tvRoll var(--dur, 1.6s) linear forwards, tvNoise .3s steps(1) infinite; }
+.tvfx .tvfx-band.roll { animation: tvRoll var(--dur, 1.4s) linear forwards, tvNoise .3s steps(1) infinite; }
 @keyframes tvRoll {
-  0% { transform: translateY(-20vh); opacity: .0; }
-  8% { opacity: .55; }
-  85% { opacity: .45; }
-  100% { transform: translateY(110vh); opacity: 0; }
+  0% { transform: translateY(-120%); opacity: 0; }
+  10% { opacity: .7; }
+  85% { opacity: .55; }
+  100% { transform: translateY(560%); opacity: 0; }
 }
 /* 乱れたときに走る細い砂嵐の筋 */
-.tvfx > .tvfx-slice { inset: auto 0 auto 0; height: 8px; background-image: var(--tv-noise); background-size: 160px; mix-blend-mode: screen; opacity: 0; }
-.tv-glitching .tvfx > .tvfx-slice { opacity: .45; animation: tvNoise .12s steps(1) infinite; }
-.tv-glitching .tvfx-noise { opacity: .2 !important; }
-
-/* 画面が乱れる：中身が横にずれ、色がにじむ */
-.tv-screen.tv-glitching .title-body,
-.tv-screen.tv-glitching .hub { animation: tvJitter .3s steps(1) infinite; }
+.tvfx .tvfx-slice { position: absolute; left: 0; right: 0; height: 6px; background-image: var(--tv-noise); background-size: 140px; mix-blend-mode: screen; opacity: 0; }
+.tv-glass.tv-glitching .tvfx-slice { opacity: .6; animation: tvNoise .12s steps(1) infinite; }
+.tv-glass.tv-glitching::before { opacity: .45 !important; }
+/* 映像が乱れる：映っているものが横にずれ、色がにじむ */
+.tv-glass.tv-glitching > :not(.tvfx) { animation: tvJitter .3s steps(1) infinite; }
 @keyframes tvJitter {
-  0% { transform: translateX(-7px) skewX(2deg); filter: drop-shadow(4px 0 rgba(255,20,60,.75)) drop-shadow(-4px 0 rgba(20,220,255,.7)); }
-  25% { transform: translateX(5px); filter: drop-shadow(-3px 0 rgba(255,20,60,.7)) drop-shadow(3px 0 rgba(20,220,255,.7)) brightness(1.25); }
-  50% { transform: translateX(-2px) skewX(-3deg); filter: drop-shadow(5px 0 rgba(255,20,60,.6)) drop-shadow(-5px 0 rgba(20,220,255,.6)); }
+  0% { transform: translateX(-6px) skewX(3deg); filter: drop-shadow(4px 0 rgba(255,20,60,.8)) drop-shadow(-4px 0 rgba(20,220,255,.75)); }
+  25% { transform: translateX(5px); filter: drop-shadow(-3px 0 rgba(255,20,60,.75)) drop-shadow(3px 0 rgba(20,220,255,.75)) brightness(1.3); }
+  50% { transform: translateX(-2px) skewX(-4deg); filter: drop-shadow(5px 0 rgba(255,20,60,.65)) drop-shadow(-5px 0 rgba(20,220,255,.65)); }
   75% { transform: translateX(3px); filter: none; }
 }
-
 /* 動きを止める設定のとき */
-.tv-still .tvfx-noise, .tv-still .tvfx > .tvfx-band, .tv-still .tv-glass::before { animation: none !important; }
+.tv-glass.tv-still::before { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
-  .tvfx-noise, .tvfx > div, .tv-glass::before { animation: none !important; }
+  .tv-glass::before, .tvfx > div { animation: none !important; }
 }
 
 /* ---------- タイトル：古いテレビの中に「禁域」 ---------- */
@@ -86,14 +69,15 @@
 }
 .tv-glass::before {
   content: ''; position: absolute; inset: 0; background-image: var(--tv-noise); background-size: 140px;
-  opacity: .22; mix-blend-mode: screen; animation: tvNoise .4s steps(1) infinite;
+  opacity: .22; mix-blend-mode: screen; animation: tvNoise .4s steps(1) infinite, tvFlicker 3.7s steps(1) infinite;
 }
 .tv-glass::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.35) 0 1px, transparent 1px 3px),
               radial-gradient(ellipse at 35% 25%, rgba(255,255,255,.12), transparent 55%);
 }
 .tv-glass .logo { font-size: clamp(56px, 18vw, 72px); margin: 0; z-index: 1; }
+.tv-glass > :not(.tvfx) { position: relative; z-index: 1; }
 .tv-set .tv-knobs { position: absolute; right: 14px; top: 22px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .tv-set .tv-knobs b {
   display: block; width: 34px; height: 34px; border-radius: 50%; position: relative;
@@ -113,6 +97,22 @@
 @keyframes tvOff { 0% { transform: none; filter: brightness(1); } 40% { transform: scale(1.04, .04); filter: brightness(3); } 100% { transform: scale(0, .01); filter: brightness(4); } }
 @keyframes tvOffFlash { 0% { opacity: 0; transform: none; } 30% { opacity: .9; transform: scaleY(.06); } 100% { opacity: 0; transform: scale(0, .01); } }
 
+/* ---------- メインメニュー：上の紋章の代わりに小さいテレビ ---------- */
+.tv-set.tv-set-s { width: 210px; margin: 44px auto 0; }
+.tv-set-s .tv-ant { top: -40px; width: 90px; height: 46px; }
+.tv-set-s .tv-ant::before, .tv-set-s .tv-ant::after { height: 50px; width: 2px; }
+.tv-set-s .tv-ant i { width: 24px; height: 9px; }
+.tv-set-s .tv-case { padding: 10px 44px 11px 10px; border-radius: 12px; }
+.tv-set-s .tv-glass { border-radius: 16px / 19px; box-shadow: inset 0 0 18px 6px rgba(0,0,0,.9), 0 0 0 4px #1b1410, 0 0 0 5px rgba(255,220,180,.1); }
+.tv-set-s .tv-knobs { right: 9px; top: 14px; gap: 9px; }
+.tv-set-s .tv-knobs b { width: 22px; height: 22px; }
+.tv-set-s .tv-knobs b::after { top: 3px; height: 7px; width: 2px; transform-origin: 50% 8px; }
+.tv-set-s .tv-knobs span { width: 22px; height: 4px; }
+.tv-set-s .tv-legs { padding: 0 26px; }
+.tv-set-s .tv-legs i { width: 6px; height: 12px; }
+.tv-set-s .tv-glass .logo { font-size: 44px; }
+.scr-menu .hub-crest { display: none; }
+
 /* ---------- メインメニュー：チャンネル番号とアイコン ---------- */
 .hub-tv {
   display: flex; align-items: center; justify-content: center; gap: 10px; margin: -4px 0 2px;
@@ -120,7 +120,8 @@
 }
 .hub-tv svg { width: 30px; height: 30px; flex: none; }
 .hub-tv .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--seal); box-shadow: 0 0 6px var(--seal); animation: blink 1.8s ease-in-out infinite; }
-.tv-still .hub-tv .dot { animation: none; }
+html[data-anim="none"] .hub-tv .dot { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hub-tv .dot { animation: none; } }
 .hub-menu .btn.tv-ch { position: relative; gap: 12px; justify-content: flex-start; padding-left: 18px; }
 .hub-menu .pair .btn.tv-ch { justify-content: center; }
 .hub-menu .btn.tv-ch .ch-icon {

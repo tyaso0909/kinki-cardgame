@@ -56,15 +56,6 @@
     } else ui.app.show('menu', null, { transition: 'fade' });
   }
 
-  // アナログテレビの受像機（アンテナ・つまみ・脚）。画面の中に禁域のロゴを映す
-  function tvSet(logo) {
-    return h('div', { class: 'tv-set', 'aria-hidden': 'false' },
-      h('div', { class: 'tv-ant', 'aria-hidden': 'true' }, h('i')),
-      h('div', { class: 'tv-case' },
-        h('div', { class: 'tv-glass' }, logo),
-        h('div', { class: 'tv-knobs', 'aria-hidden': 'true' }, h('b'), h('b'), h('span'), h('span'))),
-      h('div', { class: 'tv-legs', 'aria-hidden': 'true' }, h('i'), h('i')));
-  }
 
   ui.app.register('title', {
     transition: 'fade',
@@ -74,14 +65,16 @@
       root.appendChild(h('div', { class: 'title-version' }, 'prototype'));
       const logo = h('h1', { class: 'logo', 'aria-label': '禁域' }, h('span', { class: 'kanji' }, '禁'), h('span', { class: 'kanji' }, '域'));
       const power = ui.tvFx ? h('span', { class: 'tv-power-icon', html: ui.tvFx.icon('power') }) : null;
+      // アナログテレビの中に禁域のロゴを映す（砂嵐・ノイズの帯・映像の乱れはテレビの画面の中だけ）
+      const tv = ui.tvFx ? ui.tvFx.set(logo) : null;
       const body = h('div', { class: 'title-body' },
-        ui.tvFx ? tvSet(logo) : logo,
+        tv ? tv.el : logo,
         h('p', { class: 'subtitle' }, '―― 強すぎる力が捨てられる場所 ――'),
         h('button', { class: 'title-tap' + (ui.tvFx ? ' tv-power' : ''), type: 'button', onClick: go }, power, ui.tvFx ? '電源を入れる' : 'タップして開始'),
       );
       root.appendChild(body);
       root.appendChild(h('div', { class: 'title-graffiti' }, pickGraffiti()));
-      if (ui.tvFx) stopFx = ui.tvFx.attach(root);
+      if (tv) stopFx = ui.tvFx.attach(tv.glass);
       root.addEventListener('click', go);
       root.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') go(); });
       root.tabIndex = -1;

@@ -1,8 +1,8 @@
-/* 禁域 — js/ui/tvfx.js — アナログテレビ風の画面効果（タイトル・メインメニュー）
-   G.ui.tvFx.attach(root) → stop()
-     root（画面の section）に、走査線・ちらつく砂嵐・四隅の暗さを重ね、
-     ときどきノイズの帯を上から下へ流し、たまに画面を乱す。stop() でタイマーを止めて外す。
-     アニメーション設定が「なし」か、OSの「視差効果を減らす」がオンなら、止まった砂嵐と走査線だけにする。
+/* 禁域 — js/ui/tvfx.js — アナログテレビ（タイトル・メインメニュー）
+   G.ui.tvFx.set(content, {small}) → { el, glass }  アンテナ・つまみ付きのテレビ。content を画面に映す
+   G.ui.tvFx.attach(glass) → stop()
+     テレビの画面の中だけで、砂嵐をちらつかせ、ときどきノイズの帯を流し、たまに映像を乱す。
+     アニメーション設定が「なし」か、OSの「視差効果を減らす」がオンなら、止まった砂嵐だけにする。
    G.ui.tvFx.noise()   → 砂嵐のテクスチャ（data URL、1回だけ作る）
    G.ui.tvFx.icon(name) → メニュー用の小さなアイコン（SVG文字列） */
 (function (G) {
@@ -38,34 +38,45 @@
 
   function rand(a, b) { return a + Math.random() * (b - a); }
 
-  function attach(root) {
+  // アナログテレビの受像機（アンテナ・つまみ・脚）。content を画面の中に映す。{ small: true } でメニュー用の小さい版
+  function set(content, opts) {
+    opts = opts || {};
+    const glass = h('div', { class: 'tv-glass' }, content);
+    const el = h('div', { class: 'tv-set' + (opts.small ? ' tv-set-s' : '') },
+      h('div', { class: 'tv-ant', 'aria-hidden': 'true' }, h('i')),
+      h('div', { class: 'tv-case' },
+        glass,
+        h('div', { class: 'tv-knobs', 'aria-hidden': 'true' }, h('b'), h('b'), h('span'), h('span'))),
+      h('div', { class: 'tv-legs', 'aria-hidden': 'true' }, h('i'), h('i')));
+    return { el, glass };
+  }
+
+  // テレビの画面（glass）の中だけで、砂嵐をちらつかせ、ときどきノイズの帯を流し、たまに映像を乱す。
+  // 戻り値 stop() でタイマーを止める。動きを止める設定のときは、止まった砂嵐だけ。
+  function attach(glass) {
     const url = noise();
-    if (url) root.style.setProperty('--tv-noise', 'url(' + url + ')');
+    if (url) glass.style.setProperty('--tv-noise', 'url(' + url + ')');
     const band = h('div', { class: 'tvfx-band' });
     const slices = [h('div', { class: 'tvfx-slice' }), h('div', { class: 'tvfx-slice' }), h('div', { class: 'tvfx-slice' })];
-    const fx = h('div', { class: 'tvfx', 'aria-hidden': 'true' },
-      h('div', { class: 'tvfx-noise' }), h('div', { class: 'tvfx-lines' }), band, slices, h('div', { class: 'tvfx-vignette' }));
-    root.appendChild(fx);
-    root.classList.add('tv-screen');
-    if (still()) { root.classList.add('tv-still'); return function stop() {}; }
+    glass.appendChild(h('div', { class: 'tvfx', 'aria-hidden': 'true' }, band, slices));
+    if (still()) { glass.classList.add('tv-still'); return function stop() {}; }
 
     const timers = [];
     let alive = true;
-    function later(fn, ms) { const id = setTimeout(() => { if (alive && root.isConnected) fn(); else stop(); }, ms); timers.push(id); }
+    function later(fn, ms) { const id = setTimeout(() => { if (alive && glass.isConnected) fn(); else stop(); }, ms); timers.push(id); }
     // ノイズの帯：ときどき上から下へ流れる
     function roll() {
-      band.style.setProperty('--h', rand(5, 14).toFixed(1) + 'vh');
-      band.style.setProperty('--dur', rand(1.1, 2.2).toFixed(2) + 's');
+      band.style.setProperty('--h', rand(12, 30).toFixed(0) + '%');
+      band.style.setProperty('--dur', rand(1.0, 1.9).toFixed(2) + 's');
       band.classList.remove('roll'); void band.offsetWidth; band.classList.add('roll');
       later(roll, rand(5000, 11000));
     }
-    // たまに画面が乱れる：横にずれる・色がにじむ・細い砂嵐の筋が走る
+    // たまに映像が乱れる：横にずれる・色がにじむ・細い砂嵐の筋が走る
     function glitch() {
-      slices.forEach((s) => { s.style.top = rand(5, 92).toFixed(1) + '%'; s.style.height = rand(3, 18).toFixed(0) + 'px'; });
-      root.classList.add('tv-glitching');
-      later(() => root.classList.remove('tv-glitching'), rand(220, 420));
-      // ときどき二度続けて乱れる
-      if (Math.random() < 0.35) later(() => { root.classList.add('tv-glitching'); later(() => root.classList.remove('tv-glitching'), 140); }, 560);
+      slices.forEach((s) => { s.style.top = rand(5, 90).toFixed(1) + '%'; s.style.height = rand(3, 12).toFixed(0) + 'px'; });
+      glass.classList.add('tv-glitching');
+      later(() => glass.classList.remove('tv-glitching'), rand(220, 420));
+      if (Math.random() < 0.35) later(() => { glass.classList.add('tv-glitching'); later(() => glass.classList.remove('tv-glitching'), 140); }, 560);
       later(glitch, rand(8000, 16000));
     }
     later(roll, rand(1500, 4000));
@@ -73,7 +84,7 @@
     function stop() {
       alive = false;
       timers.forEach(clearTimeout);
-      root.classList.remove('tv-glitching');
+      glass.classList.remove('tv-glitching');
     }
     return stop;
   }
@@ -91,5 +102,5 @@
   };
   function icon(name) { return ICONS[name] || ICONS.tv; }
 
-  ui.tvFx = { attach, noise, icon, still };
+  ui.tvFx = { set, attach, noise, icon, still };
 })(globalThis.G = globalThis.G || {});

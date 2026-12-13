@@ -88,9 +88,11 @@
       const depth = safeDepth();
       const canContinue = hasRun();
       chNo = 0;
+      // 上の紋章の代わりにアナログテレビ（砂嵐・ノイズの帯・映像の乱れはテレビの画面の中だけ）
+      const tv = ui.tvFx ? ui.tvFx.set(h('div', { class: 'logo', 'aria-label': '禁域' }, h('span', { class: 'kanji' }, '禁'), h('span', { class: 'kanji' }, '域')), { small: true }) : null;
       const col = h('div', { class: 'col' },
         h('div', { class: 'hub' },
-          crest(),
+          tv ? tv.el : crest(),
           h('div', { class: 'hub-depth' }, '禁域の深度', h('b', null, depth == null ? '0' : String(depth))),
           ui.tvFx ? h('div', { class: 'hub-tv', 'aria-hidden': 'true' }, h('span', { html: ui.tvFx.icon('tv') }), h('span', null, '禁域放送'), h('i', { class: 'dot' }), h('span', null, '受信中')) : null,
           h('div', { class: 'hub-menu' },
@@ -112,7 +114,7 @@
       const cont = col.querySelector('.hub-menu .btn:nth-child(2)');
       if (cont && !canContinue) cont.disabled = true;
       root.appendChild(col);
-      if (ui.tvFx) stopFx = ui.tvFx.attach(root);
+      if (tv) stopFx = ui.tvFx.attach(tv.glass);
     },
     unmount() { if (stopFx) { stopFx(); stopFx = null; } },
   });
