@@ -21,6 +21,7 @@
     title:  { file: 'audio/bgm/title.mp3',  loopSamples: 4329818, rate: 44100 },   // 封印の子守歌（アナログホラー版）
     battle: { file: 'audio/bgm/battle.mp3', loopSamples: 3681391, rate: 44100 },   // 静かな駆動
     explore: { file: 'audio/bgm/explore.mp3', loopSamples: 2919724, rate: 44100 }, // 禁域の星図（パック開封・ルート選択）
+    shop: { file: 'audio/bgm/shop.mp3', loopSamples: 2419200, rate: 44100 },       // 黒い天幕（ショップ）
     // 宝物庫の灯（勝利〜報酬）。勝利の瞬間に前奏（ファンファーレ）から始まり、報酬画面では本体がループする。
     // 前奏つきの曲は毎回頭から流し（続きからにしない）、前の曲はすばやく消して、すぐに鳴らす。
     victory: { file: 'audio/bgm/victory.mp3', loopSamples: 1628308, introSamples: 407077, rate: 44100, fadeIn: 0.02, fadeOutPrev: 0.35 },
@@ -32,6 +33,7 @@
     battle: 'battle',
     packopen: 'explore', draft: 'explore', map: 'explore', event: 'explore', rest: 'explore',   // イベント・休憩もマップと同じ曲（続けて流れる）
     reward: 'victory',
+    shop: 'shop',
   };
   const FADE_OUT = 0.9, FADE_IN = 1.4;
 
