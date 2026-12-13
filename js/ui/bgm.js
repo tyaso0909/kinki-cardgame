@@ -88,7 +88,7 @@
   // 実際に鳴らす（いまの曲と違えば入れ替える）。鳴らせない状態なら、次のタップで sync() がもう一度呼ばれる
   function sync() {
     const name = enabled() ? want : null;
-    if (cur && (!name || cur.name !== name || cur.ctx !== audio())) stopCur(true);
+    if (cur && (!name || cur.name !== name || cur.ctx !== audio() || cur.ctx.state === 'closed')) stopCur(true);
     if (!name || (cur && cur.name === name)) { applyVolume(); return; }
     const ctx = audio();
     if (ctx && !ctx.__bgmWatch && typeof ctx.addEventListener === 'function') {
@@ -130,7 +130,10 @@
   if (typeof document !== 'undefined') {
     // タップのたびに、まだ鳴っていなければ鳴らす（効果音の AudioContext が動き出したあと）
     ['pointerup', 'touchend', 'click', 'keydown'].forEach((t) =>
-      document.addEventListener(t, () => { if (want && !cur && enabled()) setTimeout(sync, 0); }, { passive: true }));
+      document.addEventListener(t, () => {
+        // まだ鳴っていない、または効果音側で AudioContext が作り直された（iOS で止まったまま戻らないとき）なら鳴らし直す
+        if (want && enabled() && (!cur || cur.ctx !== audio() || cur.ctx.state !== 'running')) setTimeout(sync, 0);
+      }, { passive: true }));
     // 裏に回ったら止め、戻ったら最初から流し直す
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) stopCur(false);
