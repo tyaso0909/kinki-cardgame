@@ -70,32 +70,41 @@
     nav('map')();
   }
 
-  function btn(label, sub, onClick, cls) {
-    return h('button', { class: 'btn ' + (cls || ''), type: 'button', onClick },
-      h('span', null, label), sub ? h('span', { class: 'btn-sub' }, sub) : null);
+  // チャンネル番号（1ch〜）とアイコンつきのボタン（アナログテレビ風、js/ui/tvfx.js）
+  let chNo = 0;
+  function btn(label, sub, onClick, cls, icon) {
+    const tv = !!(ui.tvFx && icon);
+    if (tv) chNo++;
+    return h('button', { class: 'btn ' + (cls || '') + (tv ? ' tv-ch' : ''), type: 'button', onClick },
+      tv ? h('span', { class: 'ch-no', 'aria-hidden': 'true' }, chNo + 'ch') : null,
+      tv ? h('span', { class: 'ch-icon', 'aria-hidden': 'true', html: ui.tvFx.icon(icon) }) : null,
+      h('span', { class: tv ? 'ch-label' : null }, label), sub ? h('span', { class: 'btn-sub' }, sub) : null);
   }
+  let stopFx = null;
 
   ui.app.register('menu', {
     transition: 'fade',
     mount(root) {
       const depth = safeDepth();
       const canContinue = hasRun();
+      chNo = 0;
       const col = h('div', { class: 'col' },
         h('div', { class: 'hub' },
           crest(),
           h('div', { class: 'hub-depth' }, '禁域の深度', h('b', null, depth == null ? '0' : String(depth))),
+          ui.tvFx ? h('div', { class: 'hub-tv', 'aria-hidden': 'true' }, h('span', { html: ui.tvFx.icon('tv') }), h('span', null, '禁域放送'), h('i', { class: 'dot' }), h('span', null, '受信中')) : null,
           h('div', { class: 'hub-menu' },
-            btn('ランを始める', 'パックを開けて出発', () => startRun('packopen'), 'primary'),
-            btn('続きから', canContinue ? '進行中のラン' : '', continueRun, canContinue ? '' : 'ghost'),
-            btn('2pickラン', '2枚ひと組を選んで30枚のデッキを作る', startTwoPick),
-            btn('お祭りラン', '日替わりの特別ルール', nav('festival')),
+            btn('ランを始める', 'パックを開けて出発', () => startRun('packopen'), 'primary', 'play'),
+            btn('続きから', canContinue ? '進行中のラン' : '', continueRun, canContinue ? '' : 'ghost', 'tape'),
+            btn('2pickラン', '2枚ひと組を選んで30枚のデッキを作る', startTwoPick, '', 'two'),
+            btn('お祭りラン', '日替わりの特別ルール', nav('festival'), '', 'antenna'),
             h('div', { class: 'pair' },
-              btn('図鑑', null, nav('codex')),
-              btn('記録', null, nav('records')),
+              btn('図鑑', null, nav('codex'), '', 'guide'),
+              btn('記録', null, nav('records'), '', 'rec'),
             ),
             h('div', { class: 'pair' },
-              btn('設定', null, nav('settings')),
-              btn('タイトルへ', null, () => ui.app.show('title', null, { transition: 'fade', replace: true }), 'ghost'),
+              btn('設定', null, nav('settings'), '', 'knob'),
+              btn('タイトルへ', null, () => ui.app.show('title', null, { transition: 'fade', replace: true }), 'ghost', 'power'),
             ),
           ),
         ),
@@ -103,8 +112,9 @@
       const cont = col.querySelector('.hub-menu .btn:nth-child(2)');
       if (cont && !canContinue) cont.disabled = true;
       root.appendChild(col);
+      if (ui.tvFx) stopFx = ui.tvFx.attach(root);
     },
-    unmount() {},
+    unmount() { if (stopFx) { stopFx(); stopFx = null; } },
   });
 
   ui.menuNav = nav;
