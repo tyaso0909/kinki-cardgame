@@ -24,6 +24,8 @@
     shop: { file: 'audio/bgm/shop.mp3', loopSamples: 2419200, rate: 44100 },       // 黒い天幕（ショップ）
     // 宝物庫の灯（勝利〜報酬）。勝利の瞬間に前奏（ファンファーレ）から始まり、報酬画面では本体がループする。
     // 前奏つきの曲は毎回頭から流し（続きからにしない）、前の曲はすばやく消して、すぐに鳴らす。
+    // 禁域の口（敗北）。負けた瞬間に一度だけ鳴る。ランの終わりの画面に移っても最後まで鳴らし、そのあとは無音
+    defeat: { file: 'audio/bgm/defeat.mp3', loopSamples: 0, once: true, rate: 44100, fadeIn: 0.02, fadeOutPrev: 0.3 },
     victory: { file: 'audio/bgm/victory.mp3', loopSamples: 1628308, introSamples: 407077, rate: 44100, fadeIn: 0.02, fadeOutPrev: 0.35 },
   };
   const LEAD = 0.25 + 1.0;            // 目印＋無音 0.25秒と、前に付けたループの最後1秒
@@ -70,7 +72,7 @@
         for (let i = 0; i < lim; i++) { if (Math.abs(ch[i]) > 0.3) { m = i; break; } }
         const head = m / buffer.sampleRate + 0.25;                       // 目印＋無音のすぐあと（前奏つきの曲はここから流す）
         const loopStart = t.introSamples ? head + t.introSamples / t.rate : m / buffer.sampleRate + LEAD;
-        const loopEnd = loopStart + t.loopSamples / t.rate;
+        const loopEnd = t.once ? buffer.duration : loopStart + t.loopSamples / t.rate;
         return { buffer, head, loopStart, loopEnd: Math.min(loopEnd, buffer.duration) };
       })
       .catch((e) => { delete buffers[name]; throw e; });
@@ -84,7 +86,8 @@
     const out = typeof fade === 'number' ? fade : (fade ? FADE_OUT : 0.05);
     try {   // どこまで流したかを覚えておく（フェードで消える分も含めて、だいたいの位置でよい）。前奏つきの曲は毎回頭から
       const len = c.loopEnd - c.loopStart;
-      if (len > 0 && !TRACKS[c.name].introSamples) resumeAt[c.name] = ((c.ctx.currentTime - c.startedAt) + c.offset) % len;
+      if (TRACKS[c.name].once && want === c.name) want = null;   // 一度だけの曲は、止めたら（裏に回ったときも）流し直さない
+      if (len > 0 && !TRACKS[c.name].introSamples && !TRACKS[c.name].once) resumeAt[c.name] = ((c.ctx.currentTime - c.startedAt) + c.offset) % len;
     } catch (e) { /* ignore */ }
     try {
       const now = c.ctx.currentTime;
@@ -109,14 +112,19 @@
     load(name, ctx).then((t) => {
       if (want !== name || !enabled() || (cur && cur.name === name) || ctx.state !== 'running' || audio() !== ctx) return;
       const src = ctx.createBufferSource();
-      src.buffer = t.buffer; src.loop = true; src.loopStart = t.loopStart; src.loopEnd = t.loopEnd;
+      src.buffer = t.buffer;
+      if (TRACKS[name].once) {
+        src.loop = false;
+        src.onended = () => { if (cur && cur.src === src) { cur = null; if (want === name) want = null; } };   // 鳴り終わったら無音のまま
+      } else { src.loop = true; src.loopStart = t.loopStart; src.loopEnd = t.loopEnd; }
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0, ctx.currentTime);
       gain.gain.linearRampToValueAtTime(volume(), ctx.currentTime + (TRACKS[name].fadeIn || FADE_IN));
       src.connect(gain); gain.connect(ctx.destination);
       const len = t.loopEnd - t.loopStart;
       let offset;
-      if (TRACKS[name].introSamples) { offset = t.head - t.loopStart; src.start(0, t.head); }   // 前奏から（offset は負：前奏の長さ）
+      if (TRACKS[name].once) { offset = 0; src.start(0, t.head); }
+      else if (TRACKS[name].introSamples) { offset = t.head - t.loopStart; src.start(0, t.head); }   // 前奏から（offset は負：前奏の長さ）
       else { offset = len > 0 ? (resumeAt[name] || 0) % len : 0; src.start(0, t.loopStart + offset); }
       cur = { name, src, gain, ctx, startedAt: ctx.currentTime, offset, loopStart: t.loopStart, loopEnd: t.loopEnd };
     }).catch((e) => { if (globalThis.console) console.warn('BGM を読み込めなかった', e); });
@@ -139,7 +147,8 @@
     load(name, ctx).catch(() => {});
   }
   function forScreen(screen) {
-    if (screen === 'battle') setTimeout(() => preload('victory'), 3000);
+    if (screen === 'battle') setTimeout(() => { preload('victory'); preload('defeat'); }, 3000);
+    if (screen === 'runend' && want === 'defeat') return;   // 敗北の曲は鳴り終わるまで切らない
     if (Object.prototype.hasOwnProperty.call(SCREEN_TRACK, screen)) play(SCREEN_TRACK[screen]);
     else play(null);
   }

@@ -904,6 +904,7 @@
         break;
       case 'win':
         if (g.winner === 0 && ui.bgm) ui.bgm.play('victory');   // 勝利のファンファーレ → 報酬画面へそのまま続く
+        else if (g.winner === 1 && ui.bgm) ui.bgm.play('defeat');   // 敗北の曲（一度だけ）
         refresh(); break;
       default:
         break;
@@ -1039,6 +1040,7 @@
     S.busy = true; refresh();
     const won = g.winner === 0, draw = g.winner === null;
     if (won && ui.bgm) ui.bgm.play('victory');   // 'win' の演出を飛ばしたときも（同じ曲なら流し直さない）
+    else if (g.winner === 1 && ui.bgm && ui.bgm.current() !== 'defeat' && ui.bgm.wanted() !== 'defeat') ui.bgm.play('defeat');
     const edef = S.params.enemyDef || {};
     const reason = HUD.reasonText(g.winReason);
     await A.wait(400);
