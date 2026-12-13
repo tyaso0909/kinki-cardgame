@@ -241,7 +241,7 @@
 
     // art: fills the whole card (an <img> when the card has art, else a lineage backdrop + type silhouette)
     const art = h('div', { class: 'card-art' });
-    if (def.art) art.appendChild(h('img', { src: def.art, alt: '' }));
+    if (def.art) { const img = h('img', { src: def.art, alt: '' }); img.draggable = false; art.appendChild(img); }
     else {
       art.appendChild(lineageGlyph(lineage, { class: 'art-mark' }));
       art.appendChild(TYPE_ART[def.type] ? svgEl(TYPE_ART[def.type], { class: 'art-main' }) : lineageGlyph(lineage, { class: 'art-main' }));

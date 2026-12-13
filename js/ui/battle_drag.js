@@ -391,6 +391,9 @@
     }
 
     frame.addEventListener('pointerdown', onDown);
+    // ブラウザ自身のドラッグ（画像や文字を掴んで動かす）は、戦闘のドラッグを pointercancel で止めてしまうので起こさない
+    const noNativeDrag = (e) => e.preventDefault();
+    frame.addEventListener('dragstart', noNativeDrag);
     window.addEventListener('pointermove', onMove, { passive: false });
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onUp);
@@ -402,6 +405,7 @@
       stopGlide(frame);
       frame.removeEventListener('wheel', onWheel, { passive: false });
       frame.removeEventListener('pointerdown', onDown);
+      frame.removeEventListener('dragstart', noNativeDrag);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);

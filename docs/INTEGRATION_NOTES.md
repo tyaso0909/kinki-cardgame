@@ -224,3 +224,7 @@ G.Festival.today() → {id, seed, name, rules:{allCostZero, twoFields, startTabo
 - 設定: `bgm`（既定 true）、`bgmVol`（既定 0.5、小 0.25 / 中 0.5 / 大 0.8）。
 - 曲ファイル `audio/bgm/*.mp3` は `tools/bgm/` のスクリプトで合成し、`tools/bgm/pack.py` で目印＋前後の継ぎ足しを付けた形にしてある。
   MP3 の頭の余分な無音を目印で測ってループ位置を決めるので、継ぎ目なく回る。
+- 戦闘曲とマップ曲は低音が大半を占めていて、ノートPCやスマホのスピーカーではほとんど聴こえなかったため、
+  `tools/bgm/master.py` で低音を抑えて（戦闘: 220Hz 以下 -15dB・1.8kHz +4dB、マップ: 160Hz 以下 -7dB）、耳で感じる大きさ（LUFS）をそろえた。
+  例: `python3 master.py battle_normal.wav battle_m.wav --shelf-hz 220 --shelf-db -15 --presence-hz 1800 --presence-db 4 --lufs -17`
+- 戦闘のカードは絵（img）の部分を押してもドラッグできる（絵は pointer-events:none・draggable=false、戦闘画面でブラウザ自身のドラッグを止める）。

@@ -86,7 +86,9 @@ html[data-theme="light"] .card-frame {
   filter: drop-shadow(0 0 0.45em var(--lc, var(--generic)));
 }
 .card.has-panel .card-art .art-main { top: 3em; width: 6.4em; height: 6.4em; }
-.card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  /* 絵を押してもカードを押したことにする（ブラウザの「画像のドラッグ」や長押しメニューで戦闘のドラッグが止まらないように） */
+  pointer-events: none; -webkit-user-drag: none; user-drag: none; -webkit-touch-callout: none; }
 /* bottom shade so the stats read on any art */
 .card-art::after {
   content: "";
