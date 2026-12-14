@@ -4,6 +4,7 @@
  *   G.ui.bgm.play(track|null)  曲を流す（null で止める）。曲どうしはゆっくり入れ替わる。
  *                              同じ曲に戻ったときは、前に止めたところの続きから流す（戦闘のあとマップで頭から始まらないように）
  *   G.ui.bgm.preload(track)    先に読み込んでおく
+ *   G.ui.bgm.catalog() / heard(track)   図鑑の「BGM」タブ用：曲の一覧と、一度流れたかどうか
  *   G.ui.bgm.refresh()         設定（bgm / bgmVol）を反映する
  *   G.ui.bgm.enabled() / volume() / current()
  *
@@ -34,6 +35,29 @@
     defeat: { file: 'audio/bgm/defeat.mp3', loopSamples: 0, once: true, rate: 44100, fadeIn: 0.02, fadeOutPrev: 0.3 },
     victory: { file: 'audio/bgm/victory.mp3', loopSamples: 1628308, introSamples: 407077, rate: 44100, fadeIn: 0.02, fadeOutPrev: 0.35 },
   };
+  // 図鑑の「BGM」タブに並べる順と、曲名・流れる場面（boss: true はまだ流れていないとき場面を「ボス戦」とだけ出す）
+  const CATALOG = [
+    { id: 'title', title: '封印の子守歌', scene: 'メニュー・設定・図鑑' },
+    { id: 'explore', title: '禁域の星図', scene: 'パック開封・マップ・イベント・休憩' },
+    { id: 'shop', title: '黒い天幕', scene: 'ショップ' },
+    { id: 'battle', title: '静かな駆動', scene: '通常戦闘' },
+    { id: 'elite', title: '重圧', scene: 'エリート戦' },
+    { id: 'boss_loop', title: '無限機構', scene: 'ボス：ループ職人', boss: true },
+    { id: 'boss_collector', title: '標本室のワルツ', scene: 'ボス：蒐集者', boss: true },
+    { id: 'boss_storm', title: '雷雲の螺旋', scene: 'ボス：ストームの魔術師', boss: true },
+    { id: 'boss_time', title: '盗まれた秒針', scene: 'ボス：時間泥棒', boss: true },
+    { id: 'boss_mirror', title: '鏡の玉座', scene: 'ボス：鏡の主', boss: true },
+    { id: 'victory', title: '宝物庫の灯', scene: '勝利・報酬' },
+    { id: 'defeat', title: '禁域の口', scene: '敗北' },
+  ];
+  // 一度流れた曲を記録する（図鑑で聴けるようになる）。記録は G.Save のメタデータ bgmHeard に残す
+  function heardMap() { try { return (G.Save && G.Save.meta().bgmHeard) || {}; } catch (e) { return {}; } }
+  function heard(name) { return !!heardMap()[name]; }
+  function markHeard(name) {
+    if (heard(name) || !G.Save || typeof G.Save.updateMeta !== 'function') return;
+    try { G.Save.updateMeta((m) => { m.bgmHeard = Object.assign({}, m.bgmHeard || {}, { [name]: true }); }); } catch (e) { /* ignore */ }
+  }
+
   const LEAD = 0.25 + 1.0;            // 目印＋無音 0.25秒と、前に付けたループの最後1秒
   // 画面 → 曲（ここに無い画面では音楽を止める。タイトル画面は無音で、メニューから流す）
   const SCREEN_TRACK = {
@@ -133,6 +157,7 @@
       else if (TRACKS[name].introSamples) { offset = t.head - t.loopStart; src.start(0, t.head); }   // 前奏から（offset は負：前奏の長さ）
       else { offset = len > 0 ? (resumeAt[name] || 0) % len : 0; src.start(0, t.loopStart + offset); }
       cur = { name, src, gain, ctx, startedAt: ctx.currentTime, offset, loopStart: t.loopStart, loopEnd: t.loopEnd };
+      markHeard(name);
     }).catch((e) => { if (globalThis.console) console.warn('BGM を読み込めなかった', e); });
   }
   function applyVolume() {
@@ -183,5 +208,5 @@
     });
   }
 
-  ui.bgm = { play, preload, forScreen, refresh, enabled, volume, current: () => (cur ? cur.name : null), state: () => (cur ? { name: cur.name, offset: cur.offset } : null), wanted: () => want, tracks: () => Object.keys(TRACKS) };
+  ui.bgm = { play, preload, forScreen, catalog: () => CATALOG.slice(), heard, refresh, enabled, volume, current: () => (cur ? cur.name : null), state: () => (cur ? { name: cur.name, offset: cur.offset } : null), wanted: () => want, tracks: () => Object.keys(TRACKS) };
 })(globalThis.G = globalThis.G || {});

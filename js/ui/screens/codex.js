@@ -1,5 +1,6 @@
 /* 禁域 — js/ui/screens/codex.js
-   図鑑: tabs カード / 遺物 / 敵 / 日記. Unknown entries are silhouettes (？？？).
+   図鑑: tabs カード / 遺物 / 敵 / 日記 / BGM. Unknown entries are silhouettes (？？？).
+   BGM タブ: 一度流れた曲を、その場で聴ける（ui.bgm.catalog / heard / play）。
    Also installs shared meta-UI helpers on G.ui:
      G.ui.meta.progress(pct, {marks})   completion bar with cosmetic marks
      G.ui.meta.tabs(items, value, onChange)
@@ -247,6 +248,51 @@
     return wrap;
   }
 
+  // ---------- BGM ----------
+  let bgmTimer = null;
+  function bgmTab() {
+    const M = ui.bgm;
+    const wrap = h('div', { class: 'codex-tab bgm-tab' });
+    if (!M) { wrap.appendChild(empty('BGM を読み込めませんでした')); return wrap; }
+    const list = M.catalog();
+    const have = list.filter(function (t) { return M.heard(t.id); }).length;
+    wrap.appendChild(h('div', { class: 'msection' }, h('span', null, '曲'), count(have, list.length)));
+    if (!M.enabled()) wrap.appendChild(h('p', { class: 't-dim bgm-note' }, '設定で BGM がオフになっています。聴くときは設定で BGM をオンにしてください。'));
+    const ul = h('ul', { class: 'enemy-list bgm-list' });
+    const rows = [];
+    list.forEach(function (t) {
+      const ok = M.heard(t.id);
+      const mark = h('div', { class: 'enemy-mark bgm-mark' }, ok ? '▶' : h('span', null, '？'));
+      const row = h('li', { class: 'enemy-row bgm-row' + (ok ? '' : ' unknown') },
+        h('button', { type: 'button', class: 'enemy-btn', 'aria-label': ok ? t.title + 'を再生' : 'まだ流れていない曲', onClick: function () {
+          if (!ok) { ui.toast('まだ流れていない曲'); return; }
+          if (M.current() === t.id || M.wanted() === t.id) M.play('title');   // もう一度押すと止めて、図鑑の曲に戻す
+          else M.play(t.id);
+          refresh();
+        } },
+          mark,
+          h('div', { class: 'enemy-body' },
+            h('div', { class: 'enemy-name' }, ok ? t.title : '？？？'),
+            h('div', { class: 'enemy-sub' }, ok ? t.scene : (t.boss ? 'ボス戦' : t.scene) + '。一度流れると聴ける'))));
+      rows.push({ id: t.id, row: row, mark: mark, ok: ok });
+      ul.appendChild(row);
+    });
+    function refresh() {
+      const now = M.current() || M.wanted();
+      rows.forEach(function (r) {
+        const on = r.ok && now === r.id;
+        r.row.classList.toggle('playing', !!on);
+        if (r.ok) r.mark.textContent = on ? '■' : '▶';
+      });
+    }
+    refresh();
+    if (bgmTimer) clearInterval(bgmTimer);
+    bgmTimer = setInterval(refresh, 500);   // 一度だけの曲が鳴り終わったときなどに表示を戻す
+    wrap.appendChild(ul);
+    wrap.appendChild(h('p', { class: 't-dim bgm-note' }, '曲を押すと再生、もう一度押すと図鑑の曲に戻ります。'));
+    return wrap;
+  }
+
   ui.app.register('codex', {
     mount(root, params) {
       const C = G.Codex;
@@ -264,19 +310,22 @@
         { value: 'relics', label: '遺物', count: comp ? comp.relics.have : null },
         { value: 'enemies', label: '敵', count: comp ? comp.enemies.have : null },
         { value: 'diary', label: '日記', count: comp ? comp.diary.have : null },
+        { value: 'bgm', label: 'BGM', count: ui.bgm ? ui.bgm.catalog().filter(function (t) { return ui.bgm.heard(t.id); }).length : null },
       ], state.tab, function (v) { state.tab = v; show(); });
       const pane = h('div', { class: 'codex-pane' });
       function show() {
         ui.clear(pane);
+        if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
         if (!C) { pane.appendChild(empty('図鑑のデータがありません')); return; }
         if (state.tab === 'cards') pane.appendChild(cardsTab(state));
         else if (state.tab === 'relics') pane.appendChild(relicsTab());
         else if (state.tab === 'enemies') pane.appendChild(enemiesTab());
+        else if (state.tab === 'bgm') pane.appendChild(bgmTab());
         else pane.appendChild(diaryTab(state));
       }
       show();
       root.appendChild(h('div', { class: 'col' }, header('図鑑', function () { ui.app.back('menu'); }), top, tabsEl, pane));
     },
-    unmount() {},
+    unmount() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } },
   });
 })(globalThis.G = globalThis.G || {});

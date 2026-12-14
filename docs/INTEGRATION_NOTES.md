@@ -232,3 +232,5 @@ G.Festival.today() → {id, seed, name, rules:{allCostZero, twoFields, startTabo
   `tools/bgm/master.py` で低音を抑えて（戦闘: 220Hz 以下 -15dB・1.8kHz +4dB、マップ: 160Hz 以下 -7dB）、耳で感じる大きさ（LUFS）をそろえた。
   例: `python3 master.py battle_normal.wav battle_m.wav --shelf-hz 220 --shelf-db -15 --presence-hz 1800 --presence-db 4 --lufs -17`
 - 戦闘のカードは絵（img）の部分を押してもドラッグできる（絵は pointer-events:none・draggable=false、戦闘画面でブラウザ自身のドラッグを止める）。
+- 図鑑に「BGM」タブ（`codex.js` の bgmTab）。曲の一覧は `ui.bgm.catalog()`。曲が実際に流れ始めたとき `G.Save` のメタデータ `bgmHeard` に記録し、
+  一度流れた曲だけ聴ける（まだの曲は「？？？」。ボス曲は場面も「ボス戦」とだけ出す）。押すと再生、もう一度押すと図鑑の曲（封印の子守歌）に戻る。

@@ -43,7 +43,8 @@
       codex: { cards: {}, relics: {}, enemies: {}, diary: {} },
       achievements: {},
       records: { maxDamageOneTurn: 0, maxChain: 0, longestLoop: 0, maxDepth: 0, lineageUse: {}, cardUse: {} },
-      graffitiCard: null, lastRunDeck: [], unlockedPacks: []
+      graffitiCard: null, lastRunDeck: [], unlockedPacks: [],
+      bgmHeard: {}
     };
   }
   // Fill missing fields (forward-compatible) and run version migrations.
@@ -58,6 +59,7 @@
     if (!Array.isArray(out.lastRunDeck)) out.lastRunDeck = [];
     if (!Array.isArray(out.unlockedPacks)) out.unlockedPacks = [];
     if (!out.achievements || typeof out.achievements !== 'object') out.achievements = {};
+    if (!out.bgmHeard || typeof out.bgmHeard !== 'object') out.bgmHeard = {};
     // version migrations (stub): switch (out.version) { case 0: ...; }
     if (typeof out.version !== 'number' || out.version < META_VERSION) out.version = META_VERSION;
     return out;

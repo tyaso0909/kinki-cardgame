@@ -338,3 +338,9 @@ html[data-theme="light"] .diary-slip { --paper: #f7f0dc; box-shadow: 0 6px 16px 
   .dp-list { grid-template-columns: repeat(6, 1fr); }
   .dp-cell { aspect-ratio: auto; min-height: 40px; }
 }
+
+/* 図鑑の BGM タブ */
+.bgm-mark { font-size: 15px; }
+.bgm-row.playing .enemy-mark { border-color: var(--seal); color: var(--seal); background: color-mix(in srgb, var(--seal) 14%, var(--surface-2)); }
+.bgm-row.playing .enemy-name { color: var(--seal); }
+.bgm-note { font-size: var(--fs-s); margin: var(--sp-2) 0; }
