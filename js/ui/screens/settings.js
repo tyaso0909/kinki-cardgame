@@ -32,12 +32,23 @@
     });
     return el;
   }
+  // 0〜100 のバー。value・返す値は 0〜1。onInput は動かしている間ずっと、onChange は指を離したとき
+  function slider(value, onInput, onChange, label) {
+    const pct = Math.round(Math.max(0, Math.min(1, Number(value) || 0)) * 100);
+    const num = h('output', { class: 'vol-num t-num' }, String(pct));
+    const input = h('input', { type: 'range', min: '0', max: '100', step: '1', value: String(pct), class: 'vol-range', 'aria-label': label || '音量' });
+    const paint = () => { input.style.setProperty('--v', input.value + '%'); num.textContent = input.value; };
+    paint();
+    input.addEventListener('input', () => { paint(); if (onInput) onInput(Number(input.value) / 100); });
+    input.addEventListener('change', () => { if (onChange) onChange(Number(input.value) / 100); });
+    return h('div', { class: 'vol' }, input, num);
+  }
   function setting(label, sub, control) {
     return h('div', { class: 'setting' },
       h('div', { class: 'label' }, label, sub ? h('small', null, sub) : null),
       control);
   }
-  ui.controls = { seg, toggle, setting };
+  ui.controls = { seg, toggle, setting, slider };
 
   async function wipeSave() {
     const ok = await ui.confirm('セーブデータをすべて削除します。\n図鑑・記録・進行中のランも消えます。元に戻せません。', { ok: '削除する', cancel: 'やめる', danger: true, title: 'セーブデータ削除' });
@@ -76,11 +87,11 @@
         setting('効果音', '戦闘・パック開封・ショップなどの音',
           toggle(s.sound !== false, (v) => { set({ sound: v }); if (v && ui.sfx) { ui.sfx.unlock(); ui.sfx.play('spell'); } })),
         setting('効果音の音量', null,
-          seg([['0.3', '小'], ['0.6', '中'], ['1', '大']], String(s.soundVol != null ? s.soundVol : 0.6), (v) => { set({ soundVol: Number(v) }); if (ui.sfx) ui.sfx.play('summon'); })),
+          slider(s.soundVol != null ? s.soundVol : 0.6, (v) => { set({ soundVol: v }); }, () => { if (ui.sfx) ui.sfx.play('summon'); }, '効果音の音量')),
         setting('BGM', 'メニュー・マップ・戦闘の音楽',
           toggle(s.bgm !== false, (v) => { set({ bgm: v }); if (ui.sfx) ui.sfx.unlock(); if (ui.bgm) ui.bgm.refresh(); })),
         setting('BGMの音量', null,
-          seg([['0.25', '小'], ['0.5', '中'], ['0.8', '大']], String(s.bgmVol != null ? s.bgmVol : 0.5), (v) => { set({ bgmVol: Number(v) }); if (ui.bgm) ui.bgm.refresh(); })),
+          slider(s.bgmVol != null ? s.bgmVol : 0.5, (v) => { set({ bgmVol: v }); if (ui.bgm) ui.bgm.refresh(); }, null, 'BGMの音量')),
         h('div', { class: 'settings-section' }, 'データ'),
         setting('セーブデータ削除', '図鑑・記録・進行中のランを消す',
           h('button', { class: 'btn sm danger', type: 'button', onClick: wipeSave }, '削除')),

@@ -362,3 +362,14 @@
 @keyframes flash { 0%,100% { filter: none; } 30% { filter: brightness(2) saturate(1.5); } }
 .anim-fadeout { animation: fadeOut calc(300ms * var(--anim)) both; }
 .anim-fadein { animation: fadeIn calc(300ms * var(--anim)) both; }
+
+/* 音量のバー（0〜100） */
+.setting .vol { display: flex; align-items: center; gap: var(--sp-1); flex: 0 0 auto; width: min(52vw, 220px); }
+.vol-num { min-width: 2.4em; text-align: right; color: var(--ink-dim); font-size: var(--fs-s); }
+.vol-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 28px; background: transparent; margin: 0; touch-action: pan-y; }
+.vol-range:focus-visible { outline: 2px solid var(--seal); outline-offset: 2px; border-radius: 4px; }
+.vol-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--seal) 0 var(--v, 50%), var(--line) var(--v, 50%) 100%); }
+.vol-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--line); }
+.vol-range::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--seal); }
+.vol-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--ink); border: 2px solid var(--seal); box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.vol-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--ink); border: 2px solid var(--seal); }
