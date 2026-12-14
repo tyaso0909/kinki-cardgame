@@ -19,6 +19,8 @@
   const ui = G.ui = G.ui || {};
 
   const TRACKS = {
+    // タイトル画面の砂嵐の音（音楽ではない。図鑑の一覧にも出さない）。電源を切るときはすっと消す
+    static: { file: 'audio/bgm/static.mp3', loopSamples: 529200, rate: 44100, fadeIn: 0.4, fadeOut: 0.3 },
     title:  { file: 'audio/bgm/title.mp3',  loopSamples: 4329818, rate: 44100 },   // 封印の子守歌（アナログホラー版）
     battle: { file: 'audio/bgm/battle.mp3', loopSamples: 3681391, rate: 44100 },   // 静かな駆動
     explore: { file: 'audio/bgm/explore.mp3', loopSamples: 2919724, rate: 44100 }, // 禁域の星図（パック開封・ルート選択）
@@ -59,9 +61,9 @@
   }
 
   const LEAD = 0.25 + 1.0;            // 目印＋無音 0.25秒と、前に付けたループの最後1秒
-  // 画面 → 曲（ここに無い画面では音楽を止める。タイトル画面は無音で、メニューから流す）
+  // 画面 → 曲（ここに無い画面では音楽を止める。タイトル画面は砂嵐の音だけで、曲はメニューから流す）
   const SCREEN_TRACK = {
-    menu: 'title', settings: 'title', codex: 'title', records: 'title', festival: 'title', cardgallery: 'title',
+    title: 'static', menu: 'title', settings: 'title', codex: 'title', records: 'title', festival: 'title', cardgallery: 'title',
     battle: 'battle',
     packopen: 'explore', draft: 'explore', map: 'explore', event: 'explore', rest: 'explore',   // イベント・休憩もマップと同じ曲（続けて流れる）
     reward: 'victory',
@@ -113,7 +115,7 @@
   function stopCur(fade) {
     if (!cur) return;
     const c = cur; cur = null;
-    const out = typeof fade === 'number' ? fade : (fade ? FADE_OUT : 0.05);
+    const out = typeof fade === 'number' ? fade : (fade ? (TRACKS[c.name].fadeOut || FADE_OUT) : 0.05);
     try {   // どこまで流したかを覚えておく（フェードで消える分も含めて、だいたいの位置でよい）。前奏つきの曲は毎回頭から
       const len = c.loopEnd - c.loopStart;
       if (TRACKS[c.name].once && want === c.name) want = null;   // 一度だけの曲は、止めたら（裏に回ったときも）流し直さない
@@ -186,6 +188,8 @@
     return 'battle';
   }
   function forScreen(screen, params) {
+    // タイトル画面：ブラウザが許していれば読み込んだ時点から砂嵐を鳴らせるよう、音の出口を先に作っておく（許していなければ最初のタップで鳴り出す）
+    if (screen === 'title' && ui.sfx && typeof ui.sfx.audio === 'function' && !ui.sfx.audio() && typeof ui.sfx.unlock === 'function' && enabled()) { try { ui.sfx.unlock(); } catch (e) { /* ignore */ } }
     if (screen === 'battle') setTimeout(() => { preload('victory'); preload('defeat'); }, 3000);
     if (screen === 'runend' && want === 'defeat') return;   // 敗北の曲は鳴り終わるまで切らない
     if (screen === 'battle') play(battleTrack(params));
